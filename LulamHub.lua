@@ -1,18 +1,19 @@
 --==================================================
--- 👑 LULAM HUB V1.3 (MOBILE / VMOS / ALL-LEVEL EDITION)
+-- 👑 LULAM HUB V1.5 | AUTO SEA 2 + AUTO BUY HAKI & MELEE
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local VirtualUser = game:GetService("VirtualUser")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
-local Selected = nil
+local SelectedWeapon = nil
 
 --==================================================
 -- 1. SETTINGS
@@ -21,35 +22,84 @@ local Selected = nil
 local Settings = {
     AutoFarm = false,
     AutoAttack = false,
-    AutoSelectMob = true,
-    BringMob = false,
+    BringMob = true,
+
+    AutoSea2 = false,
+    AutoBuyHaki = false,
+    AutoBuyMelee = false,
 
     AutoBuso = false,
     AutoKen = false,
 
     AntiAFK = true,
-
-    Progression = false,
-    SmartMode = true,
-    AutoResume = false
+    TweenSpeed = 300,
+    Sea2ReqLevel = 700
 }
 
 --==================================================
--- 2. SMART FARM CONFIG (HỖ TRỢ MỌI LEVEL)
+-- 2. DỮ LIỆU QUEST SEA 1, HAKI & VÕ
+--==================================================
+
+local Sea1Quests = {
+    { Min = 1,   Max = 9,   Mob = "Bandit",              QuestName = "BanditQuest1",   QuestLv = 1, CFrameQuest = CFrame.new(1059, 15, 1550),    CFrameMob = CFrame.new(1145, 17, 1634) },
+    { Min = 10,  Max = 14,  Mob = "Monkey",              QuestName = "JungleQuest",    QuestLv = 1, CFrameQuest = CFrame.new(-1598, 35, 153),    CFrameMob = CFrame.new(-1448, 67, 11) },
+    { Min = 15,  Max = 29,  Mob = "Gorilla",             QuestName = "JungleQuest",    QuestLv = 2, CFrameQuest = CFrame.new(-1598, 35, 153),    CFrameMob = CFrame.new(-1129, 40, -525) },
+    { Min = 30,  Max = 39,  Mob = "Pirate",              QuestName = "BuggyQuest1",    QuestLv = 1, CFrameQuest = CFrame.new(-1141, 4, 3831),     CFrameMob = CFrame.new(-1103, 13, 3896) },
+    { Min = 40,  Max = 59,  Mob = "Brute",               QuestName = "BuggyQuest1",    QuestLv = 2, CFrameQuest = CFrame.new(-1141, 4, 3831),     CFrameMob = CFrame.new(-1140, 14, 4322) },
+    { Min = 60,  Max = 74,  Mob = "Desert Bandit",       QuestName = "DesertQuest",    QuestLv = 1, CFrameQuest = CFrame.new(894, 5, 4392),       CFrameMob = CFrame.new(924, 6, 4481) },
+    { Min = 75,  Max = 89,  Mob = "Desert Officer",      QuestName = "DesertQuest",    QuestLv = 2, CFrameQuest = CFrame.new(894, 5, 4392),       CFrameMob = CFrame.new(1608, 8, 4371) },
+    { Min = 90,  Max = 99,  Mob = "Snow Bandit",         QuestName = "SnowQuest",      QuestLv = 1, CFrameQuest = CFrame.new(1389, 88, -1298),    CFrameMob = CFrame.new(1354, 87, -1393) },
+    { Min = 100, Max = 119, Mob = "Snowman",             QuestName = "SnowQuest",      QuestLv = 2, CFrameQuest = CFrame.new(1389, 88, -1298),    CFrameMob = CFrame.new(1201, 144, -1550) },
+    { Min = 120, Max = 149, Mob = "Chief Petty Officer", QuestName = "MarineQuest2",   QuestLv = 1, CFrameQuest = CFrame.new(-5039, 27, 4324),    CFrameMob = CFrame.new(-4881, 22, 4273) },
+    { Min = 150, Max = 174, Mob = "Sky Bandit",          QuestName = "SkyQuest",       QuestLv = 1, CFrameQuest = CFrame.new(-4839, 717, -2619),  CFrameMob = CFrame.new(-4953, 295, -2899) },
+    { Min = 175, Max = 189, Mob = "Dark Master",         QuestName = "SkyQuest",       QuestLv = 2, CFrameQuest = CFrame.new(-4839, 717, -2619),  CFrameMob = CFrame.new(-5259, 391, -2229) },
+    { Min = 190, Max = 209, Mob = "Prisoner",            QuestName = "PrisonerQuest",  QuestLv = 1, CFrameQuest = CFrame.new(5308, 1, 475),       CFrameMob = CFrame.new(5098, 0, 474) },
+    { Min = 210, Max = 249, Mob = "Dangerous Prisoner",  QuestName = "PrisonerQuest",  QuestLv = 2, CFrameQuest = CFrame.new(5308, 1, 475),       CFrameMob = CFrame.new(5654, 15, 866) },
+    { Min = 250, Max = 274, Mob = "Toga Warrior",        QuestName = "ColosseumQuest", QuestLv = 1, CFrameQuest = CFrame.new(-1580, 6, -2986),    CFrameMob = CFrame.new(-1820, 51, -2740) },
+    { Min = 275, Max = 299, Mob = "Gladiator",           QuestName = "ColosseumQuest", QuestLv = 2, CFrameQuest = CFrame.new(-1580, 6, -2986),    CFrameMob = CFrame.new(-1292, 56, -3339) },
+    { Min = 300, Max = 324, Mob = "Military Soldier",    QuestName = "MagmaQuest",     QuestLv = 1, CFrameQuest = CFrame.new(-5313, 10, 8515),    CFrameMob = CFrame.new(-5411, 11, 8454) },
+    { Min = 325, Max = 374, Mob = "Military Spy",        QuestName = "MagmaQuest",     QuestLv = 2, CFrameQuest = CFrame.new(-5313, 10, 8515),    CFrameMob = CFrame.new(-5802, 86, 8828) },
+    { Min = 375, Max = 399, Mob = "Fishman Warrior",     QuestName = "FishmanQuest",   QuestLv = 1, CFrameQuest = CFrame.new(61122, 18, 1569),    CFrameMob = CFrame.new(60878, 18, 1543) },
+    { Min = 400, Max = 449, Mob = "Fishman Commando",    QuestName = "FishmanQuest",   QuestLv = 2, CFrameQuest = CFrame.new(61122, 18, 1569),    CFrameMob = CFrame.new(61922, 18, 1493) },
+    { Min = 450, Max = 474, Mob = "God's Guard",         QuestName = "SkyExp1Quest",   QuestLv = 1, CFrameQuest = CFrame.new(-4721, 843, -1949),  CFrameMob = CFrame.new(-4710, 845, -1927) },
+    { Min = 475, Max = 524, Mob = "Shanda",              QuestName = "SkyExp1Quest",   QuestLv = 2, CFrameQuest = CFrame.new(-7859, 5544, -381),  CFrameMob = CFrame.new(-7678, 5566, -497) },
+    { Min = 525, Max = 549, Mob = "Royal Squad",         QuestName = "SkyExp2Quest",   QuestLv = 1, CFrameQuest = CFrame.new(-7906, 5634, -1411), CFrameMob = CFrame.new(-7624, 5658, -1467) },
+    { Min = 550, Max = 624, Mob = "Royal Soldier",       QuestName = "SkyExp2Quest",   QuestLv = 2, CFrameQuest = CFrame.new(-7906, 5634, -1411), CFrameMob = CFrame.new(-7836, 5645, -1790) },
+    { Min = 625, Max = 649, Mob = "Galley Pirate",       QuestName = "FountainQuest",  QuestLv = 1, CFrameQuest = CFrame.new(5259, 37, 4050),     CFrameMob = CFrame.new(5551, 78, 3930) },
+    { Min = 650, Max = 700, Mob = "Galley Captain",      QuestName = "FountainQuest",  QuestLv = 2, CFrameQuest = CFrame.new(5259, 37, 4050),     CFrameMob = CFrame.new(5441, 42, 4950) }
+}
+
+local HakiShopList = {
+    { Name = "Geppo (Nhảy Không)", Arg1 = "BuyHaki", Arg2 = "Geppo" },
+    { Name = "Buso (Haki Vũ Trang)", Arg1 = "BuyHaki", Arg2 = "Buso" },
+    { Name = "Soru (Lướt Nhanh)", Arg1 = "BuyHaki", Arg2 = "Soru" },
+    { Name = "Ken (Haki Quan Sát)", Arg1 = "KenTalk", Arg2 = "Buy" }
+}
+
+local MeleeShopList = {
+    { Name = "Dark Step", Arg1 = "BuyBlackLeg" },
+    { Name = "Electric", Arg1 = "BuyElectro" },
+    { Name = "Water Kung Fu", Arg1 = "BuyWaterKungFu" },
+    { Name = "Dragon Breath", Arg1 = "BuyDragonClaw" },
+    { Name = "Superhuman", Arg1 = "BuySuperhuman" }
+}
+
+--==================================================
+-- 3. HÀM HỖ TRỢ LEVEL, QUEST, SEA 2, HAKI & VÕ
 --==================================================
 
 local SmartFarm = {
-    Enabled = false,
-    State = {
-        Level = 1,
-        Quest = "Auto Nearest",
-        Mob = "Nearest Enemy",
-        Weapon = nil,
-        Status = "Waiting"
-    }
+    CurrentQuest = nil
 }
 
-function SmartFarm.GetRealLevel()
+local activeTween = nil
+
+local function getCommF()
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    return remotes and remotes:FindFirstChild("CommF_")
+end
+
+local function getRealLevel()
     local lv = 1
     pcall(function()
         local data = player:FindFirstChild("Data")
@@ -61,36 +111,85 @@ function SmartFarm.GetRealLevel()
     return lv
 end
 
-function SmartFarm.AutoEquipWeapon()
+local function getQuestForLevel(lv)
+    for _, q in ipairs(Sea1Quests) do
+        if lv >= q.Min and lv <= q.Max then
+            return q
+        end
+    end
+    if lv > 700 then
+        return Sea1Quests[#Sea1Quests]
+    end
+    return Sea1Quests[1]
+end
+
+local function isQuestActive(mobName)
+    local active = false
+    pcall(function()
+        local mainGui = playerGui:FindFirstChild("Main")
+        local questFrame = mainGui and mainGui:FindFirstChild("Quest")
+        if questFrame and questFrame.Visible then
+            local titleLabel = questFrame:FindFirstChild("Container")
+                and questFrame.Container:FindFirstChild("QuestTitle")
+                and questFrame.Container.QuestTitle:FindFirstChild("Title")
+            if titleLabel and string.find(titleLabel.Text, mobName) then
+                active = true
+            end
+        end
+    end)
+    return active
+end
+
+local function tweenTo(targetCFrame)
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    local dist = (root.Position - targetCFrame.Position).Magnitude
+    if dist <= 15 then
+        if activeTween then
+            activeTween:Cancel()
+            activeTween = nil
+        end
+        root.CFrame = targetCFrame
+        return
+    end
+
+    if activeTween then
+        activeTween:Cancel()
+    end
+
+    local duration = math.clamp(dist / Settings.TweenSpeed, 0.1, 15)
+    local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+    activeTween = TweenService:Create(root, info, { CFrame = targetCFrame })
+    activeTween:Play()
+end
+
+local function autoEquipWeapon()
     local char = player.Character
     local backpack = player:FindFirstChildOfClass("Backpack")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not char or not backpack or not hum then return nil end
 
-    -- Nếu đang cầm sẵn vũ khí thì dùng luôn
-    local currentTool = char:FindFirstChildOfClass("Tool")
-    if currentTool then
-        SmartFarm.State.Weapon = currentTool.Name
-        return currentTool
-    end
+    if SelectedWeapon then
+        local equipped = char:FindFirstChild(SelectedWeapon)
+        if equipped then return equipped end
 
-    -- Nếu đã chọn vũ khí ở tab COMBAT / SHOP thì ưu tiên cầm món đó
-    if Selected then
-        local chosen = backpack:FindFirstChild(Selected)
-        if chosen and chosen:IsA("Tool") then
-            hum:EquipTool(chosen)
-            SmartFarm.State.Weapon = chosen.Name
-            return chosen
+        local inBag = backpack:FindFirstChild(SelectedWeapon)
+        if inBag and inBag:IsA("Tool") then
+            hum:EquipTool(inBag)
+            return inBag
         end
     end
 
-    -- Tự tìm Võ (Melee) hoặc Kiếm (Sword) trong túi
+    local current = char:FindFirstChildOfClass("Tool")
+    if current then return current end
+
     for _, tool in ipairs(backpack:GetChildren()) do
         if tool:IsA("Tool") then
             local tip = tostring(tool.ToolTip or ""):lower()
             if tip:find("melee") or tip:find("sword") or tip == "" then
                 hum:EquipTool(tool)
-                SmartFarm.State.Weapon = tool.Name
                 return tool
             end
         end
@@ -99,39 +198,48 @@ function SmartFarm.AutoEquipWeapon()
     return nil
 end
 
-function SmartFarm.GetNearestMob()
-    local char = player.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local enemies = workspace:FindFirstChild("Enemies")
-    if not root or not enemies then return nil end
-
-    local nearest = nil
-    local shortestDist = 1500 -- Quét quái trong bán kính 1500 studs quanh đảo
-
-    for _, mob in ipairs(enemies:GetChildren()) do
-        local mobHum = mob:FindFirstChildOfClass("Humanoid")
-        local mobRoot = mob:FindFirstChild("HumanoidRootPart")
-        if mobHum and mobRoot and mobHum.Health > 0 then
-            local dist = (mobRoot.Position - root.Position).Magnitude
-            if dist < shortestDist then
-                shortestDist = dist
-                nearest = mob
+local function buyAllHaki()
+    local commF = getCommF()
+    if not commF then return end
+    for _, item in ipairs(HakiShopList) do
+        pcall(function()
+            if item.Arg2 then
+                commF:InvokeServer(item.Arg1, item.Arg2)
+            else
+                commF:InvokeServer(item.Arg1)
             end
-        end
+        end)
+        task.wait(0.15)
     end
-
-    return nearest
 end
 
-function SmartFarm.SetEnabled(value)
-    SmartFarm.Enabled = value
-    Settings.AutoFarm = value
-    SmartFarm.State.Level = SmartFarm.GetRealLevel()
-    SmartFarm.State.Status = value and "Running" or "Stopped"
+local function buyMeleeByArg(arg1)
+    local commF = getCommF()
+    if not commF then return end
+    pcall(function()
+        commF:InvokeServer(arg1)
+    end)
+end
+
+local function buyAllAvailableMelee()
+    for _, melee in ipairs(MeleeShopList) do
+        buyMeleeByArg(melee.Arg1)
+        task.wait(0.15)
+    end
+end
+
+local function attemptTravelSea2()
+    local commF = getCommF()
+    if not commF then return end
+    pcall(function()
+        -- Thử gọi trực tiếp chuỗi hội thoại/dịch chuyển sang Sea 2 nếu đã đủ điều kiện
+        commF:InvokeServer("DressrosaQuestNpc", "Check")
+        commF:InvokeServer("TravelDressrosa")
+    end)
 end
 
 --==================================================
--- 3. REMOVE OLD GUI
+-- 4. REMOVE OLD GUI & TẠO UI LULAM HUB V1.5
 --==================================================
 
 local old = playerGui:FindFirstChild("LulamHub")
@@ -139,18 +247,10 @@ if old then
     old:Destroy()
 end
 
---==================================================
--- 4. SCREEN GUI
---==================================================
-
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "LulamHub"
 Gui.ResetOnSpawn = false
 Gui.Parent = playerGui
-
---==================================================
--- 5. MAIN FRAME
---==================================================
 
 local Main = Instance.new("Frame")
 Main.Size = UDim2.new(0, 480, 0, 350)
@@ -167,25 +267,18 @@ local Stroke = Instance.new("UIStroke", Main)
 Stroke.Color = Color3.fromRGB(0,170,255)
 Stroke.Thickness = 2
 
---==================================================
--- 6. TITLE
---==================================================
-
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1,-55,0,42)
 Title.Position = UDim2.new(0,12,0,3)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1.3"
+Title.Text = "👑 LULAM HUB V1.5 | SEA 2 & SHOP"
 Title.TextColor3 = Color3.new(1,1,1)
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 18
+Title.TextSize = 17
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = Main
 
---==================================================
--- 7. CLOSE / OPEN
---==================================================
-
+-- Nút Đóng / Mở Menu
 local Close = Instance.new("TextButton")
 Close.Size = UDim2.new(0,35,0,30)
 Close.Position = UDim2.new(1,-43,0,8)
@@ -195,7 +288,6 @@ Close.TextColor3 = Color3.new(1,1,1)
 Close.Font = Enum.Font.GothamBold
 Close.TextSize = 16
 Close.Parent = Main
-
 Instance.new("UICorner",Close).CornerRadius = UDim.new(0,7)
 
 local Open = Instance.new("TextButton")
@@ -210,7 +302,6 @@ Open.Visible = false
 Open.Active = true
 Open.Draggable = true
 Open.Parent = Gui
-
 Instance.new("UICorner",Open).CornerRadius = UDim.new(0,10)
 
 local function setMenuOpen(state)
@@ -218,13 +309,8 @@ local function setMenuOpen(state)
     Open.Visible = not state
 end
 
-Close.MouseButton1Click:Connect(function()
-    setMenuOpen(false)
-end)
-
-Open.MouseButton1Click:Connect(function()
-    setMenuOpen(true)
-end)
+Close.MouseButton1Click:Connect(function() setMenuOpen(false) end)
+Open.MouseButton1Click:Connect(function() setMenuOpen(true) end)
 
 UserInputService.InputBegan:Connect(function(input,processed)
     if processed then return end
@@ -234,23 +320,16 @@ UserInputService.InputBegan:Connect(function(input,processed)
 end)
 
 --==================================================
--- 8. TABS
+-- 5. TABS & BUTTON CREATOR
 --==================================================
 
-local TabList = {
-    "⚔️ FARM",
-    "🥋 COMBAT",
-    "🔥 HAKI",
-    "🛒 SHOP",
-    "⚙️ SETTINGS"
-}
+local TabList = { "⚔️ FARM", "🥋 COMBAT", "🔥 HAKI", "🛒 SHOP", "⚙️ SETTINGS" }
 
 local Sidebar = Instance.new("Frame")
 Sidebar.Size = UDim2.new(0,125,1,-60)
 Sidebar.Position = UDim2.new(0,10,0,48)
 Sidebar.BackgroundColor3 = Color3.fromRGB(25,28,38)
 Sidebar.Parent = Main
-
 Instance.new("UICorner",Sidebar).CornerRadius = UDim.new(0,8)
 
 local Content = Instance.new("Frame")
@@ -272,7 +351,6 @@ for i,name in ipairs(TabList) do
     tab.Font = Enum.Font.GothamBold
     tab.TextSize = 12
     tab.Parent = Sidebar
-
     Instance.new("UICorner",tab).CornerRadius = UDim.new(0,7)
     TabButtons[i] = tab
 
@@ -305,14 +383,8 @@ local function selectTab(index)
 end
 
 for i,tab in ipairs(TabButtons) do
-    tab.MouseButton1Click:Connect(function()
-        selectTab(i)
-    end)
+    tab.MouseButton1Click:Connect(function() selectTab(i) end)
 end
-
---==================================================
--- 9. BUTTON CREATOR
---==================================================
 
 local function createButton(page,name,callback)
     local btn = Instance.new("TextButton")
@@ -323,7 +395,6 @@ local function createButton(page,name,callback)
     btn.Font = Enum.Font.GothamSemibold
     btn.TextSize = 13
     btn.Parent = Pages[page]
-
     Instance.new("UICorner",btn).CornerRadius = UDim.new(0,8)
     btn.MouseButton1Click:Connect(callback)
     return btn
@@ -338,5 +409,295 @@ local function createToggle(page,name,key)
 
     btn = createButton(page,name,function()
         Settings[key] = not Settings[key]
-        if key == "AutoFarm" then
-            Smart
+        if key == "AutoFarm" and not Settings.AutoFarm and activeTween then
+            activeTween:Cancel()
+            activeTween = nil
+        end
+        update()
+    end)
+
+    update()
+end
+
+--==================================================
+-- 6. NỘI DUNG CÁC TAB
+--==================================================
+
+-- TAB 1: FARM + AUTO SEA 2
+createToggle(1,"Smart Farm Level (Auto Quest)","AutoFarm")
+createToggle(1,"Auto Attack","AutoAttack")
+createToggle(1,"Bring Mob (Gom Quái)","BringMob")
+createToggle(1,"Auto Sang Sea 2 (Lv.700+)","AutoSea2")
+
+createButton(1,"Sang Sea 2 Ngay (Travel Dressrosa)",function()
+    attemptTravelSea2()
+end)
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(1,-10,0,45)
+StatusLabel.BackgroundColor3 = Color3.fromRGB(25,28,38)
+StatusLabel.Text = "Level: -- | Quest: Waiting..."
+StatusLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+StatusLabel.Font = Enum.Font.GothamSemibold
+StatusLabel.TextSize = 12
+StatusLabel.TextWrapped = true
+StatusLabel.Parent = Pages[1]
+Instance.new("UICorner", StatusLabel).CornerRadius = UDim.new(0,8)
+
+-- TAB 2: COMBAT & TỰ ĐỘNG MUA VÕ
+createToggle(2,"Auto Buy Melee (Tự Mua Võ)","AutoBuyMelee")
+
+createButton(2,"Mua Tất Cả Võ Có Thể Mua",function()
+    buyAllAvailableMelee()
+end)
+
+for _,melee in ipairs(MeleeShopList) do
+    createButton(2,"Mua Võ: "..melee.Name,function()
+        buyMeleeByArg(melee.Arg1)
+        SelectedWeapon = melee.Name
+        autoEquipWeapon()
+    end)
+end
+
+local FightingStyles = {
+    "Combat","Dark Step","Electric","Water Kung Fu",
+    "Dragon Breath","Superhuman","Death Step",
+    "Sharkman Karate","Electric Claw",
+    "Dragon Talon","Godhuman"
+}
+
+for _,style in ipairs(FightingStyles) do
+    createButton(2,"Cầm Võ: "..style,function()
+        SelectedWeapon = style
+        autoEquipWeapon()
+    end)
+end
+
+-- TAB 3: HAKI & TỰ ĐỘNG MUA HAKI
+createToggle(3,"Auto Buy Haki (Tự Mua Haki)","AutoBuyHaki")
+
+createButton(3,"Mua Tất Cả Haki (Geppo/Buso/Soru/Ken)",function()
+    buyAllHaki()
+end)
+
+for _,haki in ipairs(HakiShopList) do
+    createButton(3,"Mua "..haki.Name,function()
+        local commF = getCommF()
+        if commF then
+            pcall(function()
+                if haki.Arg2 then
+                    commF:InvokeServer(haki.Arg1, haki.Arg2)
+                else
+                    commF:InvokeServer(haki.Arg1)
+                end
+            end)
+        end
+    end)
+end
+
+createToggle(3,"Auto Buso Haki (Bật Haki Vũ Trang)","AutoBuso")
+createToggle(3,"Auto Ken Haki (Bật Haki Quan Sát)","AutoKen")
+
+-- TAB 4: SHOP / SWORD
+local Swords = {
+    "Katana","Cutlass","Dual Katana","Triple Katana",
+    "Saber","Rengoku","Shisui","Saddi","Wando",
+    "Yama","Tushita","True Triple Katana",
+    "Cursed Dual Katana"
+}
+
+for _,sword in ipairs(Swords) do
+    createButton(4,"Cầm Kiếm: "..sword,function()
+        SelectedWeapon = sword
+        autoEquipWeapon()
+    end)
+end
+
+-- TAB 5: SETTINGS
+createToggle(5,"Anti AFK","AntiAFK")
+
+createButton(5,"Cancel Tween (Dừng Bay)",function()
+    if activeTween then
+        activeTween:Cancel()
+        activeTween = nil
+    end
+end)
+
+--==================================================
+-- 7. VÒNG LẶP THỰC THI CHÍNH
+--==================================================
+
+-- Anti-AFK
+player.Idled:Connect(function()
+    if Settings.AntiAFK then
+        pcall(function()
+            VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+            task.wait(1)
+            VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+        end)
+    end
+end)
+
+-- Auto Buy Haki & Auto Buy Melee Loop
+task.spawn(function()
+    while true do
+        if Settings.AutoBuyHaki then
+            buyAllHaki()
+        end
+        if Settings.AutoBuyMelee then
+            buyAllAvailableMelee()
+        end
+        task.wait(3)
+    end
+end)
+
+-- Auto Attack Loop
+task.spawn(function()
+    while true do
+        if Settings.AutoAttack or Settings.AutoFarm then
+            pcall(function()
+                local tool = autoEquipWeapon()
+                if tool then
+                    tool:Activate()
+                end
+                local cam = workspace.CurrentCamera
+                local cx = cam and (cam.ViewportSize.X / 2) or 400
+                local cy = cam and (cam.ViewportSize.Y / 2) or 300
+                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+                task.wait(0.02)
+                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+            end)
+            task.wait(0.12)
+        else
+            task.wait(0.25)
+        end
+    end
+end)
+
+-- Auto Sea 2 & Auto Quest Farm Loop
+task.spawn(function()
+    while true do
+        if Settings.AutoFarm or Settings.AutoSea2 then
+            pcall(function()
+                local char = player.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if not root then return end
+
+                local lv = getRealLevel()
+
+                if Settings.AutoSea2 and lv >= Settings.Sea2ReqLevel then
+                    StatusLabel.Text = "Lv." .. lv .. " | Đang thử chuyển sang Sea 2..."
+                    attemptTravelSea2()
+                    task.wait(1)
+                    return
+                end
+
+                if not Settings.AutoFarm then return end
+
+                local qData = getQuestForLevel(lv)
+                SmartFarm.CurrentQuest = qData
+                StatusLabel.Text = "Lv." .. lv .. " | Target: " .. qData.Mob
+
+                if not isQuestActive(qData.Mob) then
+                    StatusLabel.Text = "Lv." .. lv .. " | Đang tới nhận Quest: " .. qData.Mob
+                    local distToNpc = (root.Position - qData.CFrameQuest.Position).Magnitude
+                    if distToNpc > 12 then
+                        tweenTo(qData.CFrameQuest)
+                    else
+                        local commF = getCommF()
+                        if commF then
+                            commF:InvokeServer("StartQuest", qData.QuestName, qData.QuestLv)
+                        end
+                        task.wait(0.5)
+                    end
+                else
+                    local targetMob = nil
+                    local enemies = workspace:FindFirstChild("Enemies")
+                    if enemies then
+                        for _, mob in ipairs(enemies:GetChildren()) do
+                            if mob.Name == qData.Mob then
+                                local mHum = mob:FindFirstChildOfClass("Humanoid")
+                                local mRoot = mob:FindFirstChild("HumanoidRootPart")
+                                if mHum and mRoot and mHum.Health > 0 then
+                                    targetMob = mob
+                                    break
+                                end
+                            end
+                        end
+                    end
+
+                    if targetMob then
+                        StatusLabel.Text = "Lv." .. lv .. " | Đang đánh: " .. qData.Mob
+                        local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
+                        if mRoot then
+                            local farmPos = mRoot.CFrame * CFrame.new(0, 7.5, 0)
+                            if (root.Position - farmPos.Position).Magnitude > 25 then
+                                tweenTo(farmPos)
+                            else
+                                if activeTween then activeTween:Cancel() activeTween = nil end
+                                root.CFrame = farmPos
+                            end
+                        end
+                    else
+                        StatusLabel.Text = "Lv." .. lv .. " | Đợi quái spawn: " .. qData.Mob
+                        tweenTo(qData.CFrameMob * CFrame.new(0, 15, 0))
+                    end
+                end
+            end)
+            task.wait(0.2)
+        else
+            task.wait(0.3)
+        end
+    end
+end)
+
+-- Haki Toggle & Bring Mob Loop
+RunService.Heartbeat:Connect(function()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    if Settings.AutoBuso and not char:FindFirstChild("HasBuso") then
+        local commF = getCommF()
+        if commF then
+            pcall(function() commF:InvokeServer("Buso") end)
+        end
+    end
+
+    if Settings.AutoKen then
+        local commE = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("CommE")
+        if commE then
+            pcall(function() commE:FireServer("Ken", true) end)
+        end
+    end
+
+    if Settings.BringMob and Settings.AutoFarm and SmartFarm.CurrentQuest then
+        pcall(function()
+            local enemies = workspace:FindFirstChild("Enemies")
+            local targetName = SmartFarm.CurrentQuest.Mob
+            if enemies and targetName then
+                for _, mob in ipairs(enemies:GetChildren()) do
+                    if mob.Name == targetName then
+                        local mobHum = mob:FindFirstChildOfClass("Humanoid")
+                        local mobRoot = mob:FindFirstChild("HumanoidRootPart")
+                        if mobHum and mobRoot and mobHum.Health > 0 then
+                            local dist = (mobRoot.Position - root.Position).Magnitude
+                            if dist <= 250 then
+                                mobRoot.CFrame = root.CFrame * CFrame.new(0, -6, 0)
+                                mobRoot.CanCollide = false
+                                mobHum.WalkSpeed = 0
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+--==================================================
+-- 8. START
+--==================================================
+
+selectTab(1)
+print("👑 LULAM HUB V1.5 (SEA 2 + AUTO BUY HAKI & MELEE) LOADED!")
