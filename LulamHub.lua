@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.1 | DARK STEP AT (-989, 27, 4029)
+-- 👑 LULAM HUB V1.2 | SEA 1 ONLY | AUTO BUY MELEE
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local SelectedWeapon = nil
 
-local CONFIG_FILE = "LulamHub_V1_Config.json"
+local CONFIG_FILE = "LulamHub_V1_2_Config.json"
 
 --==================================================
 -- 1. SETTINGS
@@ -31,7 +31,6 @@ local Settings = {
     AutoSkill = false,
     BringMob = true,
 
-    AutoSea2 = false,
     AutoBuyHaki = false,
     AutoBuyMelee = false,
 
@@ -47,12 +46,11 @@ local Settings = {
     AttackRange = 32,
     HoverHeight = 8,
     AntiAFK = true,
-    TweenSpeed = 150,
-    Sea2ReqLevel = 700
+    TweenSpeed = 150
 }
 
 --==================================================
--- 2. DỮ LIỆU QUEST SEA 1, SEA 2 UNLOCK, HAKI & VÕ
+-- 2. DỮ LIỆU QUEST SEA 1, HAKI & VÕ
 --==================================================
 
 local Sea1Quests = {
@@ -84,21 +82,7 @@ local Sea1Quests = {
     { Min = 650, Max = 700, Mob = "Galley Captain",      QuestName = "FountainQuest",  QuestLv = 2, CFrameQuest = CFrame.new(5259, 37, 4050),     CFrameMob = CFrame.new(5441, 42, 4950) }
 }
 
-local Sea2UnlockCoords = {
-    MilitaryDetective  = CFrame.new(4854, 5, 738),
-    FrozenWoodWall     = CFrame.new(1347, 37, -1325),
-    MiddleTown         = CFrame.new(-690, 15, 1582),
-    ExperiencedCaptain = CFrame.new(-989, 27, 4029),
-    DarkStepTeacher    = CFrame.new(-989, 27, 4029)
-}
-
-local Sea1Spots = {
-    { Name = "1. Đảo Tù (Thanh tra Quân sự)", CFrame = Sea2UnlockCoords.MilitaryDetective },
-    { Name = "2. Đảo Tuyết (Bức tường gỗ)", CFrame = Sea2UnlockCoords.FrozenWoodWall },
-    { Name = "3. Thị Trấn Trung Tâm", CFrame = Sea2UnlockCoords.MiddleTown },
-    { Name = "4. Thuyền Trưởng Có Kinh Nghiệm", CFrame = Sea2UnlockCoords.ExperiencedCaptain },
-    { Name = "5. Dark Step Teacher", CFrame = Sea2UnlockCoords.DarkStepTeacher }
-}
+local DarkStepTeacherCFrame = CFrame.new(-989, 27, 4029)
 
 local HakiShopList = {
     { Name = "Geppo (Nhảy Không)", Arg1 = "BuyHaki", Arg2 = "Geppo" },
@@ -123,7 +107,6 @@ local SmartFarm = {
     CurrentQuest = nil,
     CurrentAction = "Idle",
     LastNote = "Sẵn sàng bay & cày cấp",
-    Sea2Stage = 1,
     LockedTargetMob = nil,
     BuyingDarkStepOnce = false,
     PausedFarmForDarkStep = false
@@ -200,32 +183,6 @@ local function clickGuiButton(btn)
             VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
         end)
     end
-end
-
-local function clickSea2ConfirmButtons()
-    pcall(function()
-        for _, gui in ipairs(playerGui:GetChildren()) do
-            if gui:IsA("ScreenGui") and gui.Name ~= "LulamHub" then
-                for _, desc in ipairs(gui:GetDescendants()) do
-                    if (desc:IsA("TextButton") or desc:IsA("ImageButton")) and desc.Visible then
-                        local n = string.lower(desc.Name)
-                        local t = desc:IsA("TextButton") and string.lower(desc.Text) or ""
-                        if string.find(t, "travel", 1, true)
-                            or string.find(t, "confirm", 1, true)
-                            or string.find(t, "yes", 1, true)
-                            or string.find(t, "dressrosa", 1, true)
-                            or string.find(t, "sea 2", 1, true)
-                            or string.find(t, "second sea", 1, true)
-                            or string.find(n, "travel", 1, true)
-                            or string.find(n, "confirm", 1, true)
-                            or string.find(n, "yes", 1, true) then
-                            clickGuiButton(desc)
-                        end
-                    end
-                end
-            end
-        end
-    end)
 end
 
 local function trySelectMarineOnJoin()
@@ -341,27 +298,6 @@ local function hasToolInInventoryOrCharacter(toolName)
     return false
 end
 
-local function findAndEquipKeyTool()
-    local char, hum, _ = getAliveCharacter()
-    local backpack = player:FindFirstChildOfClass("Backpack")
-    if not char or not hum or not backpack then return nil end
-
-    for _, tool in ipairs(char:GetChildren()) do
-        if tool:IsA("Tool") and string.find(string.lower(tool.Name), "key", 1, true) then
-            return tool
-        end
-    end
-
-    for _, tool in ipairs(backpack:GetChildren()) do
-        if tool:IsA("Tool") and string.find(string.lower(tool.Name), "key", 1, true) then
-            pcall(function() hum:EquipTool(tool) end)
-            return tool
-        end
-    end
-
-    return nil
-end
-
 local function getQuestForLevel(lv)
     for _, q in ipairs(Sea1Quests) do
         if lv >= q.Min and lv <= q.Max then
@@ -396,18 +332,6 @@ local function isMobAlive(mob)
     local mHum = mob:FindFirstChildOfClass("Humanoid")
     local mRoot = mob:FindFirstChild("HumanoidRootPart")
     return (mHum ~= nil and mRoot ~= nil and mHum.Health > 0)
-end
-
-local function findIceAdmiralBoss()
-    local enemies = workspace:FindFirstChild("Enemies")
-    if enemies then
-        for _, mob in ipairs(enemies:GetChildren()) do
-            if string.find(mob.Name, "Ice Admiral", 1, true) and isMobAlive(mob) then
-                return mob
-            end
-        end
-    end
-    return nil
 end
 
 local function flyTo(targetCFrame, allowSnapClose)
@@ -495,24 +419,14 @@ local function findNearestTargetInRange()
     local enemies = workspace:FindFirstChild("Enemies")
     if not root or not enemies then return nil end
 
-    local lv = getRealLevel()
-    local inSea2BossFight = Settings.AutoSea2 and lv >= Settings.Sea2ReqLevel and SmartFarm.Sea2Stage == 2
-    local questMobName = nil
-    if not inSea2BossFight then
-        questMobName = (Settings.AutoFarm and SmartFarm.CurrentQuest) and SmartFarm.CurrentQuest.Mob or nil
-    end
+    local questMobName = (Settings.AutoFarm and SmartFarm.CurrentQuest) and SmartFarm.CurrentQuest.Mob or nil
 
     local bestMob = nil
     local bestDist = Settings.AttackRange
 
     for _, mob in ipairs(enemies:GetChildren()) do
         if isMobAlive(mob) then
-            local validTarget = false
-            if inSea2BossFight then
-                validTarget = string.find(mob.Name, "Ice Admiral", 1, true) ~= nil
-            else
-                validTarget = (not questMobName) or (mob.Name == questMobName)
-            end
+            local validTarget = (not questMobName) or (mob.Name == questMobName)
 
             if validTarget then
                 local mRoot = mob:FindFirstChild("HumanoidRootPart")
@@ -596,36 +510,6 @@ local function stopAfterTargetKilled(reasonText)
     updateStatusDisplay()
 end
 
-local function talkMilitaryDetectiveStep1()
-    local commF = getCommF()
-    if not commF then return end
-    pcall(function()
-        commF:InvokeServer("DressrosaQuestNpc", "Check")
-        task.wait(0.2)
-        commF:InvokeServer("DressrosaQuestNpc", "1")
-    end)
-    findAndEquipKeyTool()
-end
-
-local function talkCaptainAndClickTravelSea2()
-    local _, _, root = getAliveCharacter()
-    if root then
-        stopTween()
-        ensureHoverForce(root)
-        pcall(function() root.CFrame = Sea2UnlockCoords.ExperiencedCaptain end)
-    end
-    local commF = getCommF()
-    if commF then
-        pcall(function()
-            commF:InvokeServer("DressrosaQuestNpc", "Check")
-            task.wait(0.25)
-            commF:InvokeServer("TravelDressrosa")
-        end)
-    end
-    task.wait(0.25)
-    clickSea2ConfirmButtons()
-end
-
 local function resumeFarmIfPausedForDarkStep()
     if SmartFarm.PausedFarmForDarkStep then
         SmartFarm.PausedFarmForDarkStep = false
@@ -655,7 +539,7 @@ local function executeDarkStepTeacherOnce()
         while tick() < deadline do
             local _, _, root = getAliveCharacter()
             if not root then break end
-            local arrived = flyTo(Sea2UnlockCoords.DarkStepTeacher, true)
+            local arrived = flyTo(DarkStepTeacherCFrame, true)
             if arrived then
                 break
             end
@@ -715,7 +599,21 @@ local function tryBuyAllHaki()
     end
 end
 
+local MeleePurchaseCooldown = {}
+
 local function tryBuyMeleeItem(melee)
+    local toolName = melee.ToolName or melee.Name
+    if hasToolInInventoryOrCharacter(toolName) then
+        SmartFarm.LastNote = melee.Name .. " đã có trong túi, bỏ qua mua lại"
+        updateStatusDisplay()
+        return
+    end
+    local now = tick()
+    if MeleePurchaseCooldown[melee.Name] and now - MeleePurchaseCooldown[melee.Name] < 15 then
+        return
+    end
+    MeleePurchaseCooldown[melee.Name] = now
+
     if melee.Name == "Dark Step" then
         executeDarkStepTeacherOnce()
         return
@@ -726,13 +624,15 @@ local function tryBuyMeleeItem(melee)
         updateStatusDisplay()
         return
     end
-    local ok = pcall(function()
-        commF:InvokeServer(melee.Arg1)
+    local ok, result = pcall(function()
+        return commF:InvokeServer(melee.Arg1)
     end)
-    local owned = hasToolInInventoryOrCharacter(melee.ToolName)
-    SmartFarm.LastNote = ok
-        and ("Đã gửi mua Võ " .. melee.Name .. (owned and " [Có trong túi/tay]" or ""))
-        or ("Lỗi gọi mua Võ: " .. melee.Name)
+    task.wait(0.35)
+    local owned = hasToolInInventoryOrCharacter(toolName)
+    SmartFarm.LastNote = owned
+        and ("Mua thành công / đã sở hữu: " .. melee.Name)
+        or (ok and ("Đã gửi yêu cầu mua " .. melee.Name .. "; kiểm tra tiền và điều kiện")
+            or ("Lỗi gọi mua Võ: " .. melee.Name))
     updateStatusDisplay()
 end
 
@@ -802,7 +702,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -90, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1.1  •  SEA 1"
+Title.Text = "👑 LULAM HUB V1.2  •  SEA 1 ONLY"
 Title.TextColor3 = Color3.fromRGB(240, 246, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 15
@@ -824,7 +724,7 @@ local Open = Instance.new("TextButton")
 Open.Size = UDim2.new(0, 114, 0, 38)
 Open.Position = UDim2.new(0, 18, 0.5, -19)
 Open.BackgroundColor3 = Color3.fromRGB(22, 128, 212)
-Open.Text = "👑 LULAM V1.1"
+Open.Text = "👑 LULAM V1.2"
 Open.TextColor3 = Color3.new(1, 1, 1)
 Open.Font = Enum.Font.GothamBold
 Open.TextSize = 13
@@ -974,8 +874,6 @@ local function createToggle(page, name, key)
             else
                 SmartFarm.LockedTargetMob = nil
             end
-        elseif key == "AutoSea2" and Settings.AutoSea2 then
-            SmartFarm.Sea2Stage = 1
         elseif key == "AutoFarm" and Settings.AutoFarm then
             stopTween()
             autoEquipWeapon()
@@ -1016,34 +914,16 @@ createButton(1, "Reset Khóa Mục Tiêu", function()
 end)
 createToggle(1, "Bring Mob (Gom Quái)", "BringMob")
 
-createSectionHeader(1, "MỞ KHÓA & CHUYỂN SEA 2 (LV.700+)")
-createToggle(1, "Auto Chìa Khóa -> Đảo Tuyết -> Boss -> Sea 2", "AutoSea2")
-
-createButton(1, "Bước 1: Đảo Tù & Cầm Chìa Khóa", function()
-    talkMilitaryDetectiveStep1()
-    SmartFarm.LastNote = "Đã gọi nhận nhiệm vụ & thử cầm chìa khóa"
-    updateStatusDisplay()
-end)
-
-createButton(1, "Bước 3: Thị Trấn Trung Tâm -> Thuyền Trưởng & Click Sea 2", function()
-    talkCaptainAndClickTravelSea2()
-    SmartFarm.LastNote = "Đã tới Thuyền Trưởng, nói chuyện & click sang Sea 2"
-    updateStatusDisplay()
-end)
-
-for _, spot in ipairs(Sea1Spots) do
-    createButton(1, spot.Name, function()
-        stopTween()
-        task.spawn(function()
-            for _ = 1, 180 do
-                if flyTo(spot.CFrame, true) then
-                    break
-                end
-                task.wait(0.12)
-            end
-        end)
+createSectionHeader(1, "ĐIỂM ĐẾN HỖ TRỢ")
+createButton(1, "Bay tới Dark Step Teacher", function()
+    stopTween()
+    task.spawn(function()
+        for _ = 1, 180 do
+            if flyTo(DarkStepTeacherCFrame, true) then break end
+            task.wait(0.12)
+        end
     end)
-end
+end)
 
 createSectionHeader(2, "KỸ NĂNG & MUA VÕ")
 createToggle(2, "Auto Skill (Z / X / C)", "AutoSkill")
@@ -1156,7 +1036,7 @@ player.CharacterAdded:Connect(function()
     stopTween()
     SmartFarm.LockedTargetMob = nil
     task.wait(0.8)
-    if Settings.AutoFarm or Settings.AutoAttack or Settings.AutoSea2 then
+    if Settings.AutoFarm or Settings.AutoAttack then
         autoEquipWeapon()
     end
     updateStatusDisplay()
@@ -1193,7 +1073,7 @@ task.spawn(function()
         if Settings.AutoBuyMelee then
             tryBuyAllMelee()
         end
-        task.wait(4)
+        task.wait(8)
     end
 end)
 
@@ -1203,13 +1083,10 @@ task.spawn(function()
     local lastSkillTime = 0
 
     while true do
-        local lv = getRealLevel()
-        local activeSea2Combat = Settings.AutoSea2 and lv >= Settings.Sea2ReqLevel and SmartFarm.Sea2Stage == 2
-
-        if Settings.AutoAttack or Settings.AutoFarm or activeSea2Combat then
+        if Settings.AutoAttack or Settings.AutoFarm then
             local targetMob = nil
 
-            if Settings.StopAfterKill and SmartFarm.LockedTargetMob and (not activeSea2Combat) and (not Settings.AutoFarm) then
+            if Settings.StopAfterKill and SmartFarm.LockedTargetMob and (not Settings.AutoFarm) then
                 if isMobAlive(SmartFarm.LockedTargetMob) then
                     targetMob = SmartFarm.LockedTargetMob
                 else
@@ -1219,7 +1096,7 @@ task.spawn(function()
                 end
             else
                 targetMob = findNearestTargetInRange()
-                if Settings.StopAfterKill and targetMob and (not activeSea2Combat) and (not Settings.AutoFarm) then
+                if Settings.StopAfterKill and targetMob and (not Settings.AutoFarm) then
                     SmartFarm.LockedTargetMob = targetMob
                 end
             end
@@ -1234,7 +1111,7 @@ task.spawn(function()
                 end
                 task.wait(0.15)
             else
-                if Settings.StopAfterKill and SmartFarm.LockedTargetMob and (not activeSea2Combat) and (not Settings.AutoFarm) then
+                if Settings.StopAfterKill and SmartFarm.LockedTargetMob and (not Settings.AutoFarm) then
                     stopAfterTargetKilled("Mục tiêu đã hạ/biến mất -> Chờ lệnh auto khác")
                 end
                 task.wait(0.2)
@@ -1247,7 +1124,7 @@ end)
 
 task.spawn(function()
     while true do
-        if (not SmartFarm.BuyingDarkStepOnce) and (Settings.AutoFarm or Settings.AutoSea2) then
+        if not SmartFarm.BuyingDarkStepOnce and Settings.AutoFarm then
             pcall(function()
                 local char, hum, root = getAliveCharacter()
                 if not char or not hum or not root then
@@ -1257,89 +1134,20 @@ task.spawn(function()
                     return
                 end
 
-                local lv = getRealLevel()
-
-                if Settings.AutoSea2 and lv >= Settings.Sea2ReqLevel then
-                    if SmartFarm.Sea2Stage == 1 then
-                        SmartFarm.CurrentAction = "Sea2: Lấy Chìa Khóa"
-                        SmartFarm.LastNote = "Bay tới Đảo Tù nhận chìa khóa & cầm chìa"
-                        updateStatusDisplay()
-
-                        if flyTo(Sea2UnlockCoords.MilitaryDetective, true) then
-                            talkMilitaryDetectiveStep1()
-                            task.wait(0.8)
-                            SmartFarm.Sea2Stage = 2
-                        end
-                        return
-
-                    elseif SmartFarm.Sea2Stage == 2 then
-                        local boss = findIceAdmiralBoss()
-                        if boss then
-                            SmartFarm.CurrentAction = "Sea2: Đánh Boss"
-                            SmartFarm.LastNote = "Đang đánh Ice Admiral tại Đảo Tuyết"
-                            updateStatusDisplay()
-
-                            autoEquipWeapon()
-                            local bRoot = boss:FindFirstChild("HumanoidRootPart")
-                            if bRoot then
-                                local hoverPos = CFrame.new(bRoot.Position + Vector3.new(0, Settings.HoverHeight, 0))
-                                flyTo(hoverPos, false)
-                            end
-                        else
-                            SmartFarm.CurrentAction = "Sea2: Tường Gỗ Tuyết"
-                            SmartFarm.LastNote = "Bay tới bức tường gỗ Đảo Tuyết & cầm chìa khóa mở"
-                            updateStatusDisplay()
-
-                            if flyTo(Sea2UnlockCoords.FrozenWoodWall, true) then
-                                local keyTool = findAndEquipKeyTool()
-                                if keyTool then
-                                    pcall(function() keyTool:Activate() end)
-                                end
-                                local commF = getCommF()
-                                if commF then
-                                    pcall(function() commF:InvokeServer("DressrosaQuestNpc", "2") end)
-                                end
-                                task.wait(1.2)
-                                if not findIceAdmiralBoss() then
-                                    SmartFarm.Sea2Stage = 3
-                                end
-                            end
-                        end
-                        return
-
-                    elseif SmartFarm.Sea2Stage == 3 then
-                        SmartFarm.CurrentAction = "Sea2: Thị Trấn Trung Tâm"
-                        SmartFarm.LastNote = "Bay tới Thị Trấn Trung Tâm -> Thuyền Trưởng & click Sea 2"
-                        updateStatusDisplay()
-
-                        local distTown = (root.Position - Sea2UnlockCoords.MiddleTown.Position).Magnitude
-                        local distCaptain = (root.Position - Sea2UnlockCoords.ExperiencedCaptain.Position).Magnitude
-                        if distTown > 18 and distCaptain > 18 then
-                            flyTo(Sea2UnlockCoords.MiddleTown, true)
-                        else
-                            talkCaptainAndClickTravelSea2()
-                            task.wait(1.2)
-                        end
-                        return
-                    end
-                end
-
-                if not Settings.AutoFarm then return end
-
                 autoEquipWeapon()
-
-                local qData = getQuestForLevel(lv)
+                local qData = getQuestForLevel(getRealLevel())
                 SmartFarm.CurrentQuest = qData
 
                 if not isQuestActive(qData.Mob) then
                     SmartFarm.CurrentAction = "Go Quest"
+                    SmartFarm.LastNote = "Đang tới NPC nhận nhiệm vụ: " .. qData.Mob
                     updateStatusDisplay()
                     if flyTo(qData.CFrameQuest, true) then
                         local commF = getCommF()
                         if commF then
                             commF:InvokeServer("StartQuest", qData.QuestName, qData.QuestLv)
                         end
-                        task.wait(0.5)
+                        task.wait(0.6)
                     end
                 else
                     local targetMob = nil
@@ -1355,20 +1163,21 @@ task.spawn(function()
 
                     if targetMob then
                         SmartFarm.CurrentAction = "Fighting"
+                        SmartFarm.LastNote = "Đang farm: " .. qData.Mob
                         updateStatusDisplay()
                         local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
                         if mRoot then
-                            local hoverPos = CFrame.new(mRoot.Position + Vector3.new(0, Settings.HoverHeight, 0))
-                            flyTo(hoverPos, false)
+                            flyTo(CFrame.new(mRoot.Position + Vector3.new(0, Settings.HoverHeight, 0)), false)
                         end
                     else
                         SmartFarm.CurrentAction = "Wait Mob"
+                        SmartFarm.LastNote = "Đang chờ quái xuất hiện: " .. qData.Mob
                         updateStatusDisplay()
                         flyTo(CFrame.new(qData.CFrameMob.Position + Vector3.new(0, 14, 0)), false)
                     end
                 end
             end)
-            task.wait(0.12)
+            task.wait(0.15)
         elseif not SmartFarm.BuyingDarkStepOnce then
             stopTween()
             task.wait(0.25)
@@ -1437,4 +1246,4 @@ selectTab(1)
 refreshAutoStatsLabel()
 trySelectMarineOnJoin()
 updateStatusDisplay()
-print("👑 LULAM HUB V1.1 LOADED!")
+print("👑 LULAM HUB V1.2 SEA 1 ONLY LOADED!")
