@@ -1,246 +1,309 @@
+
 --==================================================
--- 👑 LULAM HUB | BLOX FRUITS EDITION
+-- 👑 LULAM HUB  | 5 TAB EDITION
 --==================================================
+
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- 1. TẠO GIAO DIỆN LULAM HUB (UI)
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "LulamHub_BloxFruits"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = game:GetService("CoreGui")
+-- Xóa UI cũ
+local old = playerGui:FindFirstChild("LulamHub")
+if old then old:Destroy() end
 
-local MainFrame = Instance.new("Frame")
-MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 340, 0, 260)
-MainFrame.Position = UDim2.new(0.5, -170, 0.5, -130)
-MainFrame.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-MainFrame.BorderSizePixel = 0
-MainFrame.Active = true
-MainFrame.Draggable = true
-MainFrame.Parent = ScreenGui
+--==================================================
+-- 1. SETTINGS
+--==================================================
 
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 12)
-MainCorner.Parent = MainFrame
-
-local Stroke = Instance.new("UIStroke")
-Stroke.Color = Color3.fromRGB(0, 170, 255)
-Stroke.Thickness = 2
-Stroke.Parent = MainFrame
-
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -60, 0, 40)
-Title.Position = UDim2.new(0, 12, 0, 5)
-Title.BackgroundTransparency = 1
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.Text = "👑 LULAM HUB | BF"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 15
-Title.Parent = MainFrame
-
--- Nút đóng X
-local CloseButton = Instance.new("TextButton")
-CloseButton.Name = "CloseButton"
-CloseButton.Size = UDim2.new(0, 35, 0, 30)
-CloseButton.Position = UDim2.new(1, -42, 0, 8)
-CloseButton.BackgroundColor3 = Color3.fromRGB(200, 45, 55)
-CloseButton.Text = "X"
-CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-CloseButton.Font = Enum.Font.GothamBold
-CloseButton.TextSize = 16
-CloseButton.Parent = MainFrame
-
-local CloseCorner = Instance.new("UICorner")
-CloseCorner.CornerRadius = UDim.new(0, 7)
-CloseCorner.Parent = CloseButton
-
--- Nút mở lại LULAM
-local OpenButton = Instance.new("TextButton")
-OpenButton.Name = "OpenButton"
-OpenButton.Size = UDim2.new(0, 110, 0, 40)
-OpenButton.Position = UDim2.new(0, 20, 0.5, 0)
-OpenButton.BackgroundColor3 = Color3.fromRGB(0, 145, 255)
-OpenButton.Text = "👑 LULAM"
-OpenButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-OpenButton.Font = Enum.Font.GothamBold
-OpenButton.TextSize = 14
-OpenButton.Visible = false
-OpenButton.Active = true
-OpenButton.Draggable = true
-OpenButton.Parent = ScreenGui
-
-local OpenCorner = Instance.new("UICorner")
-OpenCorner.CornerRadius = UDim.new(0, 10)
-OpenCorner.Parent = OpenButton
-
-local function setMenuOpen(isOpen)
-    MainFrame.Visible = isOpen
-    OpenButton.Visible = not isOpen
-end
-
-CloseButton.MouseButton1Click:Connect(function()
-    setMenuOpen(false)
-end)
-
-OpenButton.MouseButton1Click:Connect(function()
-    setMenuOpen(true)
-end)
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.RightShift then
-        setMenuOpen(not MainFrame.Visible)
-    end
-end)
-
--- Hàm tạo nút bật/tắt tính năng
-local function createToggle(text, yPos, callback)
-    local enabled = false
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.88, 0, 0, 42)
-    btn.Position = UDim2.new(0.06, 0, 0, yPos)
-    btn.BackgroundColor3 = Color3.fromRGB(35, 39, 52)
-    btn.Text = text .. ": OFF"
-    btn.TextColor3 = Color3.fromRGB(220, 220, 220)
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 14
-    btn.Parent = MainFrame
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = btn
-
-    btn.MouseButton1Click:Connect(function()
-        enabled = not enabled
-        btn.Text = text .. (enabled and ": ON" or ": OFF")
-        btn.BackgroundColor3 = enabled and Color3.fromRGB(0, 145, 255) or Color3.fromRGB(35, 39, 52)
-        btn.TextColor3 = enabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 220)
-        callback(enabled)
-    end)
-end
-
--- 2. TRẠNG THÁI & NÚT TÍNH NĂNG
 local Settings = {
+    AutoFarm = false,
+    AutoAttack = false,
+    AutoSelectMob = true,
     BringMob = false,
     AutoBuso = false,
+    Speed = false,
+    Jump = false,
     AntiAFK = true
 }
 
-createToggle("🧲 Mag / Bring Mob (Hút Quái)", 55, function(state)
-    Settings.BringMob = state
+--==================================================
+-- 2. MAIN GUI
+--==================================================
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "LulamHub"
+Gui.ResetOnSpawn = false
+Gui.Parent = playerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 480, 0, 330)
+Main.Position = UDim2.new(0.5, -240, 0.5, -165)
+Main.BackgroundColor3 = Color3.fromRGB(18,20,28)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = Gui
+
+Instance.new("UICorner", Main).CornerRadius =
+    UDim.new(0, 12)
+
+local Stroke = Instance.new("UIStroke", Main)
+Stroke.Color = Color3.fromRGB(0,170,255)
+Stroke.Thickness = 2
+
+--==================================================
+-- 3. TITLE
+--==================================================
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-55,0,42)
+Title.Position = UDim2.new(0,12,0,3)
+Title.BackgroundTransparency = 1
+Title.Text = "👑 LULAM HUB V2"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+--==================================================
+-- 4. CLOSE BUTTON
+--==================================================
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.new(0,35,0,30)
+Close.Position = UDim2.new(1,-43,0,8)
+Close.BackgroundColor3 = Color3.fromRGB(200,45,55)
+Close.Text = "X"
+Close.TextColor3 = Color3.new(1,1,1)
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 16
+Close.Parent = Main
+
+Instance.new("UICorner", Close).CornerRadius =
+    UDim.new(0,7)
+
+--==================================================
+-- 5. OPEN BUTTON
+--==================================================
+
+local Open = Instance.new("TextButton")
+Open.Size = UDim2.new(0,110,0,40)
+Open.Position = UDim2.new(0,20,0.5,0)
+Open.BackgroundColor3 = Color3.fromRGB(0,145,255)
+Open.Text = "👑 LULAM"
+Open.TextColor3 = Color3.new(1,1,1)
+Open.Font = Enum.Font.GothamBold
+Open.TextSize = 14
+Open.Visible = false
+Open.Active = true
+Open.Draggable = true
+Open.Parent = Gui
+
+Instance.new("UICorner", Open).CornerRadius =
+    UDim.new(0,10)
+
+local function toggleMenu()
+    Main.Visible = not Main.Visible
+    Open.Visible = not Main.Visible
+end
+
+Close.MouseButton1Click:Connect(function()
+    Main.Visible = false
+    Open.Visible = true
 end)
 
-createToggle("⚔️ Auto Buso Haki (Tự Bật Haki)", 110, function(state)
-    Settings.AutoBuso = state
+Open.MouseButton1Click:Connect(function()
+    Main.Visible = true
+    Open.Visible = false
 end)
 
-createToggle("⚡ Speed + Jump Boost", 165, function(state)
-    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum.WalkSpeed = state and 48 or 16
-        hum.JumpPower = state and 85 or 50
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        toggleMenu()
     end
 end)
 
--- 3. LOGIC X
 --==================================================
--- ⚔️ AUTO ATTACK (MELEE / SWORD) - LULAM HUB MODULE
+-- 6. TAB BUTTONS
 --==================================================
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 
-local player = Players.LocalPlayer
-
-local AutoAttackConfig = {
-	Enabled = false,
-	WeaponType = "Melee", -- "Melee" (Võ) hoặc "Sword" (Kiếm)
-	Delay = 0.08 -- Tốc độ đánh (có thể chỉnh 0.06 - 0.15 cho mượt)
+local TabList = {
+    "⚔️ FARM",
+    "🧲 MOB",
+    "💪 PLAYER",
+    "⚙️ SETTINGS",
+    "🖥️ UI"
 }
 
--- Tự động trang bị Võ hoặc Kiếm đang có trong Backpack
-local function equipWeaponByType(weaponType)
-	local char = player.Character
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not char or not backpack then return end
+local TabButtons = {}
+local Pages = {}
 
-	local equipped = char:FindFirstChildOfClass("Tool")
-	if equipped and equipped:GetAttribute("WeaponType") == weaponType then
-		return equipped
-	end
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0,125,1,-55)
+Sidebar.Position = UDim2.new(0,10,0,48)
+Sidebar.BackgroundColor3 = Color3.fromRGB(25,28,38)
+Sidebar.Parent = Main
 
-	-- Tìm theo ToolTip hoặc tên phổ biến trong Blox Fruits
-	for _, tool in ipairs(backpack:GetChildren()) do
-		if tool:IsA("Tool") then
-			local tip = tostring(tool.ToolTip or ""):lower()
-			local name = tostring(tool.Name or ""):lower()
-			local isMatch = false
+Instance.new("UICorner", Sidebar).CornerRadius =
+    UDim.new(0,8)
 
-			if weaponType == "Melee" then
-				isMatch = tip:find("melee") or name:find("combat") or name:find("haki") or name:find("step") or name:find("claw") or name:find("art") or name:find("sanguine") or name:find("godhuman") or name:find("dragon") or name:find("superhuman") or name:find("death") or name:find("electric") or name:find("fishman")
-			elseif weaponType == "Sword" then
-				isMatch = tip:find("sword") or name:find("katana") or name:find("cutlass") or name:find(" saber") or name:find("bisento") or name:find("ttk") or name:find("cdk") or name:find("ttk") or name:find("anchor") or name:find("buddy") or name:find("spikey") or name:find("cavander") or name:find("yoro")
-			end
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1,-155,1,-60)
+Content.Position = UDim2.new(0,145,0,50)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
 
-			if isMatch then
-				local hum = char:FindFirstChildOfClass("Humanoid")
-				if hum then
-					hum:EquipTool(tool)
-					return tool
-				end
-			end
-		end
-	end
+--==================================================
+-- 7. CREATE PAGES
+--==================================================
 
-	return equipped
+for i, tabName in ipairs(TabList) do
+
+    local tab = Instance.new("TextButton")
+    tab.Size = UDim2.new(1,-10,0,42)
+    tab.Position = UDim2.new(0,5,0,(i-1)*48+5)
+    tab.BackgroundColor3 = Color3.fromRGB(35,39,52)
+    tab.Text = tabName
+    tab.TextColor3 = Color3.new(1,1,1)
+    tab.Font = Enum.Font.GothamBold
+    tab.TextSize = 12
+    tab.Parent = Sidebar
+
+    Instance.new("UICorner", tab).CornerRadius =
+        UDim.new(0,7)
+
+    TabButtons[i] = tab
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1,0,1,0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 4
+    page.Visible = false
+    page.CanvasSize = UDim2.new(0,0,0,0)
+    page.Parent = Content
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0,8)
+    layout.Parent = page
+
+    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        page.CanvasSize = UDim2.new(
+            0,0,0,layout.AbsoluteContentSize.Y+10
+        )
+    end)
+
+    Pages[i] = page
 end
 
--- Gửi đòn đánh (kích hoạt Tool + mô phỏng click + bắn remote đánh nếu có)
-local function performAttack()
-	local char = player.Character
-	if not char then return end
+--==================================================
+-- 8. TAB SWITCH
+--==================================================
 
-	local tool = equipWeaponByType(AutoAttackConfig.WeaponType)
-	if not tool then return end
+local function selectTab(index)
 
-	pcall(function()
-		tool:Activate()
-	end)
+    for i, page in ipairs(Pages) do
+        page.Visible = (i == index)
 
-	pcall(function()
-		VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
-		task.wait(0.01)
-		VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
-	end)
-
-	-- Hỗ trợ một số remote tấn công của Blox Fruits (an toàn qua pcall)
-	pcall(function()
-		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-		if remotes then
-			local commF = remotes:FindFirstChild("CommF_")
-			if commF then
-				-- Không spam InvokeServer nặng ở đây để tránh lag
-			end
-		end
-	end)
+        TabButtons[i].BackgroundColor3 =
+            i == index
+            and Color3.fromRGB(0,145,255)
+            or Color3.fromRGB(35,39,52)
+    end
 end
 
--- Vòng lặp Auto-Attack
-task.spawn(function()
-	while true do
-		if AutoAttackConfig.Enabled then
-			performAttack()
-			task.wait(AutoAttackConfig.Delay)
-		else
-			task.wait(0.2)
-		end
-	end
-end)
+for i, tab in ipairs(TabButtons) do
+    tab.MouseButton1Click:Connect(function()
+        selectTab(i)
+    end)
+end
+
+--==================================================
+-- 9. CREATE TOGGLE
+--==================================================
+
+local function createToggle(pageIndex, name, settingKey)
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1,-10,0,42)
+    button.BackgroundColor3 = Color3.fromRGB(35,39,52)
+    button.TextColor3 = Color3.new(1,1,1)
+    button.Font = Enum.Font.GothamSemibold
+    button.TextSize = 14
+    button.Parent = Pages[pageIndex]
+
+    local function update()
+        button.Text = name .. (
+            Settings[settingKey] and " : ON" or " : OFF"
+        )
+
+        button.BackgroundColor3 =
+            Settings[settingKey]
+            and Color3.fromRGB(0,145,255)
+            or Color3.fromRGB(35,39,52)
+    end
+
+    Instance.new("UICorner", button).CornerRadius =
+        UDim.new(0,8)
+
+    button.MouseButton1Click:Connect(function()
+        Settings[settingKey] = not Settings[settingKey]
+        update()
+    end)
+
+    update()
+end
+
+--==================================================
+-- 10. FARM TAB
+--==================================================
+
+createToggle(1,"Auto Farm Level","AutoFarm")
+createToggle(1,"Auto Attack","AutoAttack")
+createToggle(1,"Auto Select Mob","AutoSelectMob")
+
+--==================================================
+-- 11. MOB TAB
+--==================================================
+
+createToggle(2,"Bring Mob","BringMob")
+
+--==================================================
+-- 12. PLAYER TAB
+--==================================================
+
+createToggle(3,"Auto Buso Haki","AutoBuso")
+createToggle(3,"Speed Boost","Speed")
+createToggle(3,"Jump Boost","Jump")
+
+--==================================================
+-- 13. SETTINGS TAB
+--==================================================
+
+createToggle(4,"Anti AFK","AntiAFK")
+
+--==================================================
+-- 14. UI TAB
+--==================================================
+
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1,-10,0,80)
+Info.BackgroundTransparency = 1
+Info.Text = "LULAM HUB V2\nRightShift : Hide / Show\nX : Close Menu"
+Info.TextColor3 = Color3.new(1,1,1)
+Info.Font = Enum.Font.GothamBold
+Info.TextSize = 15
+Info.Parent = Pages[5]
+
+--==================================================
+-- 15. START
+--==================================================
+
+selectTab(1)
+
+print("LULAM HUB V2 LOADED!")
