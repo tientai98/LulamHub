@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.4 | SMART FARM ALL LEVELS 1-700 | SEA 1 ONLY
+-- 👑 LULAM HUB V1 | SMART FARM ALL LEVELS 1-700 | SEA 1 ONLY
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local SelectedWeapon = nil
 
-local CONFIG_FILE = "LulamHub_V1_4_Config.json"
+local CONFIG_FILE = "LulamHub_V1_Config.json"
 
 --==================================================
 -- 1. SETTINGS
@@ -44,7 +44,7 @@ local Settings = {
     AutoSaveConfig = true,
 
     AttackRange = 32,
-    HoverHeight = 8,
+    HoverHeight = 6,
     AntiAFK = true,
     TweenSpeed = 150
 }
@@ -157,6 +157,7 @@ local function loadConfig()
 end
 
 loadConfig()
+Settings.TweenSpeed = 150
 
 local function getCommF()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -388,7 +389,7 @@ local function flyTo(targetCFrame, allowSnapClose)
             activeTween = nil
         end
         currentGoalPos = targetCFrame.Position
-        local speed = math.max(Settings.TweenSpeed or 150, 50)
+        local speed = 150
         local duration = math.clamp(dist / speed, 0.2, 35)
         local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
         activeTween = TweenService:Create(root, info, { CFrame = targetCFrame })
@@ -464,7 +465,10 @@ local function performAttackCycle(targetMob)
     if not mRoot then return end
 
     local tool = autoEquipWeapon()
-    if not tool then return end
+    if not tool or not isMobAlive(targetMob) then return end
+
+    local currentDistance = (mRoot.Position - root.Position).Magnitude
+    if currentDistance > (Settings.AttackRange or 32) then return end
 
     pcall(function()
         tool:Activate()
@@ -502,7 +506,7 @@ local function updateStatusDisplay()
         lv,
         SmartFarm.CurrentAction,
         targetText,
-        Settings.TweenSpeed,
+        150,
         wepText,
         SmartFarm.LastNote
     )
@@ -717,7 +721,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -90, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1.4  •  SEA 1 ONLY"
+Title.Text = "👑 LULAM HUB V1  •  SEA 1 ONLY"
 Title.TextColor3 = Color3.fromRGB(240, 246, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 15
@@ -739,7 +743,7 @@ local Open = Instance.new("TextButton")
 Open.Size = UDim2.new(0, 114, 0, 38)
 Open.Position = UDim2.new(0, 18, 0.5, -19)
 Open.BackgroundColor3 = Color3.fromRGB(22, 128, 212)
-Open.Text = "👑 LULAM V1.2"
+Open.Text = "👑 LULAM V1"
 Open.TextColor3 = Color3.new(1, 1, 1)
 Open.Font = Enum.Font.GothamBold
 Open.TextSize = 13
@@ -918,15 +922,8 @@ StatusLabel.TextWrapped = true
 StatusLabel.Parent = Pages[1]
 Instance.new("UICorner", StatusLabel).CornerRadius = UDim.new(0, 8)
 
-createSectionHeader(1, "CÀY CẤP & TẤN CÔNG")
+createSectionHeader(1, "CÀY CẤP TỰ ĐỘNG")
 createToggle(1, "Smart Farm Level (Auto Quest)", "AutoFarm")
-createToggle(1, "Smart Auto-Attack", "AutoAttack")
-createToggle(1, "Đánh Xong Dừng Luôn (Chờ Lệnh)", "StopAfterKill")
-createButton(1, "Reset Khóa Mục Tiêu", function()
-    SmartFarm.LockedTargetMob = nil
-    SmartFarm.LastNote = "Đã reset khóa mục tiêu"
-    updateStatusDisplay()
-end)
 createToggle(1, "Bring Mob (Gom Quái)", "BringMob")
 
 createSectionHeader(1, "ĐIỂM ĐẾN HỖ TRỢ")
@@ -940,28 +937,22 @@ createButton(1, "Bay tới Dark Step Teacher", function()
     end)
 end)
 
-createSectionHeader(2, "KỸ NĂNG & MUA VÕ")
-createToggle(2, "Auto Skill (Z / X / C)", "AutoSkill")
-createButton(2, "Bay Dark Step Teacher & Mua (1 Lần/Click)", function()
-    executeDarkStepTeacherOnce()
+createSectionHeader(2, "COMBAT – ĐIỀU KHIỂN ĐÁNH")
+createToggle(2, "Auto Attack (Tự đánh mục tiêu)", "AutoAttack")
+createToggle(2, "Auto Skill (Tự dùng Z / X / C)", "AutoSkill")
+createToggle(2, "Đánh xong mục tiêu thì dừng", "StopAfterKill")
+createButton(2, "Reset mục tiêu đang khóa", function()
+    SmartFarm.LockedTargetMob = nil
+    SmartFarm.LastNote = "Đã xóa mục tiêu khóa; Combat sẽ tìm mục tiêu mới"
+    updateStatusDisplay()
 end)
-createToggle(2, "Auto Thử Mua Võ", "AutoBuyMelee")
-createButton(2, "Thử Mua Tất Cả Võ (Danh Sách)", function()
-    tryBuyAllMelee()
+createButton(2, "Trang bị vũ khí đã chọn", function()
+    local tool = autoEquipWeapon()
+    SmartFarm.LastNote = tool and ("Đã trang bị: " .. tool.Name) or "Không tìm thấy vũ khí đã chọn trong túi"
+    updateStatusDisplay()
 end)
 
-for _, melee in ipairs(MeleeShopList) do
-    createButton(2, "Thử Mua Võ: " .. melee.Name, function()
-        tryBuyMeleeItem(melee)
-        if melee.Name ~= "Dark Step" then
-            SelectedWeapon = melee.Name
-            autoEquipWeapon()
-            saveConfig()
-        end
-    end)
-end
-
-createSectionHeader(2, "CHỌN VÕ ĐỂ CẦM")
+createSectionHeader(2, "CHỌN VÕ / VŨ KHÍ ĐỂ ĐÁNH")
 local FightingStyles = {
     "Combat", "Dark Step", "Electric", "Water Kung Fu",
     "Dragon Breath", "Superhuman", "Death Step",
@@ -978,6 +969,25 @@ for _, style in ipairs(FightingStyles) do
         updateStatusDisplay()
     end)
 end
+
+createSectionHeader(2, "MUA VÕ")
+createToggle(2, "Tự thử mua võ đủ điều kiện", "AutoBuyMelee")
+createButton(2, "Thử mua toàn bộ võ trong danh sách", function()
+    tryBuyAllMelee()
+end)
+for _, melee in ipairs(MeleeShopList) do
+    createButton(2, "Mua thử: " .. melee.Name, function()
+        tryBuyMeleeItem(melee)
+        if melee.Name ~= "Dark Step" and hasToolInInventoryOrCharacter(melee.ToolName or melee.Name) then
+            SelectedWeapon = melee.Name
+            autoEquipWeapon()
+            saveConfig()
+        end
+    end)
+end
+createButton(2, "Tới Dark Step Teacher & thử mua", function()
+    executeDarkStepTeacherOnce()
+end)
 
 createSectionHeader(3, "MUA & BẬT HAKI")
 createToggle(3, "Auto Thử Mua Haki", "AutoBuyHaki")
@@ -1283,4 +1293,4 @@ selectTab(1)
 refreshAutoStatsLabel()
 trySelectMarineOnJoin()
 updateStatusDisplay()
-print("👑 LULAM HUB V1.4 SEA 1 ONLY LOADED!")
+print("👑 LULAM HUB V1 SEA 1 ONLY LOADED!")
