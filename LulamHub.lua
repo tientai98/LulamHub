@@ -1,6 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.3 (ACTIVE LOGIC EDITION)
--- ALL IN ONE
+-- 👑 LULAM HUB V1.3 (MOBILE / VMOS / ALL-LEVEL EDITION)
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -36,32 +35,17 @@ local Settings = {
 }
 
 --==================================================
--- 2. SMART FARM CONFIG
+-- 2. SMART FARM CONFIG (HỖ TRỢ MỌI LEVEL)
 --==================================================
 
 local SmartFarm = {
     Enabled = false,
-
-    Config = {
-        AutoQuest = true,
-        AutoSelectMob = true,
-        WeaponMode = "Smart",
-        MobMode = "Same",
-        RecheckLevel = true
-    },
-
     State = {
         Level = 1,
-        Quest = nil,
-        Mob = nil,
+        Quest = "Auto Nearest",
+        Mob = "Nearest Enemy",
         Weapon = nil,
         Status = "Waiting"
-    },
-
-    QuestList = {
-        { MinLevel = 1, MaxLevel = 9, Quest = "Bandit Quest", Mob = "Bandit" },
-        { MinLevel = 10, MaxLevel = 14, Quest = "Monkey Quest", Mob = "Monkey" },
-        { MinLevel = 15, MaxLevel = 29, Quest = "Gorilla Quest", Mob = "Gorilla" }
     }
 }
 
@@ -77,61 +61,72 @@ function SmartFarm.GetRealLevel()
     return lv
 end
 
-function SmartFarm.FindQuest(level)
-    for _, data in ipairs(SmartFarm.QuestList) do
-        if level >= data.MinLevel and level <= data.MaxLevel then
-            return data
+function SmartFarm.AutoEquipWeapon()
+    local char = player.Character
+    local backpack = player:FindFirstChildOfClass("Backpack")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not char or not backpack or not hum then return nil end
+
+    -- Nếu đang cầm sẵn vũ khí thì dùng luôn
+    local currentTool = char:FindFirstChildOfClass("Tool")
+    if currentTool then
+        SmartFarm.State.Weapon = currentTool.Name
+        return currentTool
+    end
+
+    -- Nếu đã chọn vũ khí ở tab COMBAT / SHOP thì ưu tiên cầm món đó
+    if Selected then
+        local chosen = backpack:FindFirstChild(Selected)
+        if chosen and chosen:IsA("Tool") then
+            hum:EquipTool(chosen)
+            SmartFarm.State.Weapon = chosen.Name
+            return chosen
         end
     end
+
+    -- Tự tìm Võ (Melee) hoặc Kiếm (Sword) trong túi
+    for _, tool in ipairs(backpack:GetChildren()) do
+        if tool:IsA("Tool") then
+            local tip = tostring(tool.ToolTip or ""):lower()
+            if tip:find("melee") or tip:find("sword") or tip == "" then
+                hum:EquipTool(tool)
+                SmartFarm.State.Weapon = tool.Name
+                return tool
+            end
+        end
+    end
+
     return nil
 end
 
-function SmartFarm.UpdateLevel(level)
-    local currentLv = level or SmartFarm.GetRealLevel()
-    SmartFarm.State.Level = currentLv
+function SmartFarm.GetNearestMob()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not root or not enemies then return nil end
 
-    local quest = SmartFarm.FindQuest(currentLv)
-    if not quest then
-        SmartFarm.State.Quest = nil
-        SmartFarm.State.Mob = nil
-        SmartFarm.State.Status = "No Quest Found"
-        return false
-    end
+    local nearest = nil
+    local shortestDist = 1500 -- Quét quái trong bán kính 1500 studs quanh đảo
 
-    SmartFarm.State.Quest = quest.Quest
-    SmartFarm.State.Mob = quest.Mob
-    SmartFarm.State.Status = SmartFarm.Enabled and "Running" or "Quest Selected"
-    return true
-end
-
-function SmartFarm.SelectWeapon(fightingStyle, sword)
-    if fightingStyle and fightingStyle ~= "" then
-        SmartFarm.State.Weapon = fightingStyle
-    elseif sword and sword ~= "" then
-        SmartFarm.State.Weapon = sword
-    else
-        SmartFarm.State.Weapon = nil
-    end
-
-    if SmartFarm.State.Weapon then
-        pcall(function()
-            local backpack = player:FindFirstChildOfClass("Backpack")
-            local char = player.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            local tool = backpack and backpack:FindFirstChild(SmartFarm.State.Weapon)
-            if tool and hum then
-                hum:EquipTool(tool)
+    for _, mob in ipairs(enemies:GetChildren()) do
+        local mobHum = mob:FindFirstChildOfClass("Humanoid")
+        local mobRoot = mob:FindFirstChild("HumanoidRootPart")
+        if mobHum and mobRoot and mobHum.Health > 0 then
+            local dist = (mobRoot.Position - root.Position).Magnitude
+            if dist < shortestDist then
+                shortestDist = dist
+                nearest = mob
             end
-        end)
+        end
     end
 
-    return SmartFarm.State.Weapon
+    return nearest
 end
 
 function SmartFarm.SetEnabled(value)
     SmartFarm.Enabled = value
     Settings.AutoFarm = value
-    SmartFarm.UpdateLevel()
+    SmartFarm.State.Level = SmartFarm.GetRealLevel()
     SmartFarm.State.Status = value and "Running" or "Stopped"
 end
 
@@ -344,207 +339,4 @@ local function createToggle(page,name,key)
     btn = createButton(page,name,function()
         Settings[key] = not Settings[key]
         if key == "AutoFarm" then
-            SmartFarm.SetEnabled(Settings.AutoFarm)
-        end
-        update()
-    end)
-
-    update()
-end
-
---==================================================
--- 10. FARM TAB
---==================================================
-
-createToggle(1,"Smart Farm Level","AutoFarm")
-createToggle(1,"Auto Attack","AutoAttack")
-createToggle(1,"Auto Select Mob","AutoSelectMob")
-createToggle(1,"Bring Mob","BringMob")
-
-createButton(1,"Check Quest Status",function()
-    SmartFarm.UpdateLevel()
-    print("Level:",SmartFarm.State.Level)
-    print("Quest:",SmartFarm.State.Quest)
-    print("Mob:",SmartFarm.State.Mob)
-    print("Weapon:",SmartFarm.State.Weapon)
-    print("Status:",SmartFarm.State.Status)
-end)
-
---==================================================
--- 11. COMBAT TAB
---==================================================
-
-local FightingStyles = {
-    "Dark Step","Electric","Water Kung Fu",
-    "Dragon Breath","Superhuman","Death Step",
-    "Sharkman Karate","Electric Claw",
-    "Dragon Talon","Godhuman"
-}
-
-for _,style in ipairs(FightingStyles) do
-    createButton(2,"Equip "..style,function()
-        Selected = style
-        SmartFarm.SelectWeapon(style, nil)
-        print("Selected style:",style)
-    end)
-end
-
---==================================================
--- 12. HAKI TAB
---==================================================
-
-createToggle(3,"Auto Buso Haki","AutoBuso")
-createToggle(3,"Auto Ken Haki","AutoKen")
-
-createButton(3,"Check Haki Status",function()
-    local char = player.Character
-    local hasBuso = char and char:FindFirstChild("HasBuso") ~= nil
-    print("HasBuso:", hasBuso, "| AutoBuso:", Settings.AutoBuso, "| AutoKen:", Settings.AutoKen)
-end)
-
---==================================================
--- 13. SHOP TAB
---==================================================
-
-local Swords = {
-    "Saber","Rengoku","Shisui","Saddi","Wando",
-    "Yama","Tushita","True Triple Katana",
-    "Cursed Dual Katana"
-}
-
-for _,sword in ipairs(Swords) do
-    createButton(4,"Equip "..sword,function()
-        Selected = sword
-        SmartFarm.SelectWeapon(nil, sword)
-        print("Selected sword:",sword)
-    end)
-end
-
-createButton(4,"Check Selected Item",function()
-    print("Selected:",Selected)
-end)
-
---==================================================
--- 14. SETTINGS TAB
---==================================================
-
-createToggle(5,"Anti AFK Setting","AntiAFK")
-createToggle(5,"Auto Progression","Progression")
-createToggle(5,"Smart Mode","SmartMode")
-
-createButton(5,"Show Settings",function()
-    for key,value in pairs(Settings) do
-        print(key,value)
-    end
-end)
-
-Settings.AutoResume = false
-
---==================================================
--- 15. ACTIVE GAME LOOPS
---==================================================
-
-player.Idled:Connect(function()
-    if Settings.AntiAFK then
-        pcall(function()
-            VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
-            task.wait(1)
-            VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
-        end)
-    end
-end)
-
--- Auto Attack loop
-task.spawn(function()
-    while true do
-        if Settings.AutoAttack then
-            pcall(function()
-                local char = player.Character
-                local tool = char and char:FindFirstChildOfClass("Tool")
-                if tool then
-                    tool:Activate()
-                end
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
-                task.wait(0.01)
-                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
-            end)
-            task.wait(0.12)
-        else
-            task.wait(0.25)
-        end
-    end
-end)
-
--- Bring Mob, Haki & Smart Farm loop
-RunService.Heartbeat:Connect(function()
-    local char = player.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-
-    if Settings.AutoBuso and not char:FindFirstChild("HasBuso") then
-        pcall(function()
-            local commF = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("CommF_")
-            if commF then
-                commF:InvokeServer("Buso")
-            end
-        end)
-    end
-
-    if Settings.AutoKen then
-        pcall(function()
-            local commE = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("CommE")
-            if commE then
-                commE:FireServer("Ken", true)
-            end
-        end)
-    end
-
-    if Settings.BringMob then
-        pcall(function()
-            local enemies = workspace:FindFirstChild("Enemies")
-            if enemies then
-                for _, mob in ipairs(enemies:GetChildren()) do
-                    local mobHum = mob:FindFirstChildOfClass("Humanoid")
-                    local mobRoot = mob:FindFirstChild("HumanoidRootPart")
-                    if mobHum and mobRoot and mobHum.Health > 0 then
-                        local dist = (mobRoot.Position - root.Position).Magnitude
-                        if dist <= 250 then
-                            mobRoot.CFrame = root.CFrame * CFrame.new(0, 0, -6)
-                            mobRoot.CanCollide = false
-                            mobHum.WalkSpeed = 0
-                        end
-                    end
-                end
-            end
-        end)
-    end
-
-    if Settings.AutoFarm then
-        SmartFarm.UpdateLevel()
-        if SmartFarm.State.Mob then
-            pcall(function()
-                local enemies = workspace:FindFirstChild("Enemies")
-                if enemies then
-                    for _, mob in ipairs(enemies:GetChildren()) do
-                        if mob.Name == SmartFarm.State.Mob then
-                            local mobHum = mob:FindFirstChildOfClass("Humanoid")
-                            local mobRoot = mob:FindFirstChild("HumanoidRootPart")
-                            if mobHum and mobRoot and mobHum.Health > 0 then
-                                root.CFrame = mobRoot.CFrame * CFrame.new(0, 6, 0)
-                                break
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-    end
-end)
-
---==================================================
--- 16. START
---==================================================
-
-selectTab(1)
-
-print("👑 LULAM HUB V1.3 LOADED!")
+            Smart
