@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.1 | UPDATED EXPERIENCED CAPTAIN COORD
+-- 👑 LULAM HUB V1.1 | DARK STEP AT (-989, 27, 4029)
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -89,7 +89,7 @@ local Sea2UnlockCoords = {
     FrozenWoodWall     = CFrame.new(1347, 37, -1325),
     MiddleTown         = CFrame.new(-690, 15, 1582),
     ExperiencedCaptain = CFrame.new(-989, 27, 4029),
-    DarkStepTeacher    = CFrame.new(60, 17, 1578)
+    DarkStepTeacher    = CFrame.new(-989, 27, 4029)
 }
 
 local Sea1Spots = {
@@ -647,7 +647,7 @@ local function executeDarkStepTeacherOnce()
 
     stopTween()
     SmartFarm.CurrentAction = "Dark Step Teacher"
-    SmartFarm.LastNote = "Tạm dừng cày level -> Đang bay tới Dark Step Teacher"
+    SmartFarm.LastNote = "Tạm dừng cày level -> Đang bay tới Dark Step Teacher (-989, 27, 4029)"
     updateStatusDisplay()
 
     task.spawn(function()
