@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.5 | AUTO SEA 2 + AUTO BUY HAKI & MELEE
+-- 👑 LULAM HUB V1.7 | SMART AUTO-ATTACK + AUTO SKILL
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -22,6 +22,7 @@ local SelectedWeapon = nil
 local Settings = {
     AutoFarm = false,
     AutoAttack = false,
+    AutoSkill = true,     -- Tự dùng chiêu Z, X, C khi đánh quái
     BringMob = true,
 
     AutoSea2 = false,
@@ -31,8 +32,13 @@ local Settings = {
     AutoBuso = false,
     AutoKen = false,
 
+    AutoStats = false,
+    StatTarget = "Melee", -- "Melee", "Defense", "Sword"
+    StatAmount = 1,
+
+    AttackRange = 35,     -- Bán kính quét quái để Smart Auto-Attack
     AntiAFK = true,
-    TweenSpeed = 300,
+    TweenSpeed = 280,
     Sea2ReqLevel = 700
 }
 
@@ -85,7 +91,7 @@ local MeleeShopList = {
 }
 
 --==================================================
--- 3. HÀM HỖ TRỢ LEVEL, QUEST, SEA 2, HAKI & VÕ
+-- 3. HÀM HỖ TRỢ LEVEL, QUEST, TWEEN & SMART ATTACK
 --==================================================
 
 local SmartFarm = {
@@ -93,6 +99,15 @@ local SmartFarm = {
 }
 
 local activeTween = nil
+local currentGoalPos = nil
+
+local function stopTween()
+    if activeTween then
+        activeTween:Cancel()
+        activeTween = nil
+    end
+    currentGoalPos = nil
+end
 
 local function getCommF()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -140,29 +155,36 @@ local function isQuestActive(mobName)
     return active
 end
 
-local function tweenTo(targetCFrame)
+local function smoothMoveTo(targetCFrame)
     local char = player.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+
+    pcall(function()
+        root.Velocity = Vector3.zero
+        root.AssemblyLinearVelocity = Vector3.zero
+    end)
 
     local dist = (root.Position - targetCFrame.Position).Magnitude
-    if dist <= 15 then
-        if activeTween then
-            activeTween:Cancel()
-            activeTween = nil
-        end
+    if dist <= 12 then
+        stopTween()
         root.CFrame = targetCFrame
         return
     end
 
-    if activeTween then
-        activeTween:Cancel()
+    local goalChanged = (not currentGoalPos) or ((currentGoalPos - targetCFrame.Position).Magnitude > 14)
+    if (not activeTween) or (activeTween.PlaybackState ~= Enum.PlaybackState.Playing) or goalChanged then
+        if activeTween then
+            activeTween:Cancel()
+            activeTween = nil
+        end
+        currentGoalPos = targetCFrame.Position
+        local duration = math.clamp(dist / Settings.TweenSpeed, 0.15, 20)
+        local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+        activeTween = TweenService:Create(root, info, { CFrame = targetCFrame })
+        activeTween:Play()
     end
-
-    local duration = math.clamp(dist / Settings.TweenSpeed, 0.1, 15)
-    local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
-    activeTween = TweenService:Create(root, info, { CFrame = targetCFrame })
-    activeTween:Play()
 end
 
 local function autoEquipWeapon()
@@ -173,8 +195,9 @@ local function autoEquipWeapon()
 
     if SelectedWeapon then
         local equipped = char:FindFirstChild(SelectedWeapon)
-        if equipped then return equipped end
-
+        if equipped and equipped:IsA("Tool") then
+            return equipped
+        end
         local inBag = backpack:FindFirstChild(SelectedWeapon)
         if inBag and inBag:IsA("Tool") then
             hum:EquipTool(inBag)
@@ -183,19 +206,83 @@ local function autoEquipWeapon()
     end
 
     local current = char:FindFirstChildOfClass("Tool")
-    if current then return current end
+    if current and current:IsA("Tool") then
+        return current
+    end
 
     for _, tool in ipairs(backpack:GetChildren()) do
         if tool:IsA("Tool") then
-            local tip = tostring(tool.ToolTip or ""):lower()
-            if tip:find("melee") or tip:find("sword") or tip == "" then
-                hum:EquipTool(tool)
-                return tool
-            end
+            hum:EquipTool(tool)
+            return tool
         end
     end
 
     return nil
+end
+
+-- Tìm quái sống gần nhất trong phạm vi tấn công (ưu tiên đúng tên mob của Quest nếu có)
+local function findTargetInAttackRange()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not root or not enemies then return nil end
+
+    local questMobName = (Settings.AutoFarm and SmartFarm.CurrentQuest) and SmartFarm.CurrentQuest.Mob or nil
+    local bestMob = nil
+    local bestDist = Settings.AttackRange
+
+    for _, mob in ipairs(enemies:GetChildren()) do
+        local mHum = mob:FindFirstChildOfClass("Humanoid")
+        local mRoot = mob:FindFirstChild("HumanoidRootPart")
+        if mHum and mRoot and mHum.Health > 0 then
+            if (not questMobName) or (mob.Name == questMobName) then
+                local dist = (mRoot.Position - root.Position).Magnitude
+                if dist <= bestDist then
+                    bestDist = dist
+                    bestMob = mob
+                end
+            end
+        end
+    end
+
+    return bestMob
+end
+
+-- Xoay nhân vật hướng về quái và thực hiện đòn đánh thông minh
+local function smartHitMob(targetMob)
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local mRoot = targetMob and targetMob:FindFirstChild("HumanoidRootPart")
+    if not root or not mRoot then return end
+
+    -- Nhìn thẳng vào mục tiêu để đòn đánh/chiêu thức trúng chính xác
+    local lookPos = Vector3.new(mRoot.Position.X, root.Position.Y, mRoot.Position.Z)
+    root.CFrame = CFrame.lookAt(root.Position, lookPos)
+
+    local tool = autoEquipWeapon()
+    if tool then
+        pcall(function()
+            tool:Activate()
+        end)
+    end
+
+    -- Gửi xung chạm đánh vào tâm màn hình
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        local cx = cam and (cam.ViewportSize.X / 2) or 400
+        local cy = cam and (cam.ViewportSize.Y / 2) or 300
+        VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+        task.wait(0.015)
+        VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+    end)
+end
+
+local function tapSkillKey(keyCode)
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(true, keyCode, false, game)
+        task.wait(0.03)
+        VirtualInputManager:SendKeyEvent(false, keyCode, false, game)
+    end)
 end
 
 local function buyAllHaki()
@@ -232,14 +319,21 @@ local function attemptTravelSea2()
     local commF = getCommF()
     if not commF then return end
     pcall(function()
-        -- Thử gọi trực tiếp chuỗi hội thoại/dịch chuyển sang Sea 2 nếu đã đủ điều kiện
         commF:InvokeServer("DressrosaQuestNpc", "Check")
         commF:InvokeServer("TravelDressrosa")
     end)
 end
 
+local function addStatPoint(statName, amount)
+    local commF = getCommF()
+    if not commF then return end
+    pcall(function()
+        commF:InvokeServer("AddPoint", statName, amount or 1)
+    end)
+end
+
 --==================================================
--- 4. REMOVE OLD GUI & TẠO UI LULAM HUB V1.5
+-- 4. REMOVE OLD GUI & TẠO UI LULAM HUB V1.7
 --==================================================
 
 local old = playerGui:FindFirstChild("LulamHub")
@@ -271,7 +365,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1,-55,0,42)
 Title.Position = UDim2.new(0,12,0,3)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1.5 | SEA 2 & SHOP"
+Title.Text = "👑 LULAM HUB V1.7 | SMART ATTACK"
 Title.TextColor3 = Color3.new(1,1,1)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 17
@@ -409,9 +503,10 @@ local function createToggle(page,name,key)
 
     btn = createButton(page,name,function()
         Settings[key] = not Settings[key]
-        if key == "AutoFarm" and not Settings.AutoFarm and activeTween then
-            activeTween:Cancel()
-            activeTween = nil
+        if key == "AutoFarm" and not Settings.AutoFarm then
+            stopTween()
+        elseif (key == "AutoFarm" or key == "AutoAttack") and Settings[key] then
+            autoEquipWeapon()
         end
         update()
     end)
@@ -425,7 +520,7 @@ end
 
 -- TAB 1: FARM + AUTO SEA 2
 createToggle(1,"Smart Farm Level (Auto Quest)","AutoFarm")
-createToggle(1,"Auto Attack","AutoAttack")
+createToggle(1,"Smart Auto-Attack","AutoAttack")
 createToggle(1,"Bring Mob (Gom Quái)","BringMob")
 createToggle(1,"Auto Sang Sea 2 (Lv.700+)","AutoSea2")
 
@@ -445,6 +540,7 @@ StatusLabel.Parent = Pages[1]
 Instance.new("UICorner", StatusLabel).CornerRadius = UDim.new(0,8)
 
 -- TAB 2: COMBAT & TỰ ĐỘNG MUA VÕ
+createToggle(2,"Auto Skill (Z / X / C)","AutoSkill")
 createToggle(2,"Auto Buy Melee (Tự Mua Võ)","AutoBuyMelee")
 
 createButton(2,"Mua Tất Cả Võ Có Thể Mua",function()
@@ -513,14 +609,28 @@ for _,sword in ipairs(Swords) do
     end)
 end
 
--- TAB 5: SETTINGS
+-- TAB 5: SETTINGS & AUTO STATS
+createToggle(5,"Auto Stats ("..Settings.StatTarget..")","AutoStats")
+
+createButton(5,"Đổi Mục Cộng Điểm: Melee",function()
+    Settings.StatTarget = "Melee"
+    print("StatTarget:", Settings.StatTarget)
+end)
+
+createButton(5,"Đổi Mục Cộng Điểm: Defense",function()
+    Settings.StatTarget = "Defense"
+    print("StatTarget:", Settings.StatTarget)
+end)
+
+createButton(5,"Đổi Mục Cộng Điểm: Sword",function()
+    Settings.StatTarget = "Sword"
+    print("StatTarget:", Settings.StatTarget)
+end)
+
 createToggle(5,"Anti AFK","AntiAFK")
 
 createButton(5,"Cancel Tween (Dừng Bay)",function()
-    if activeTween then
-        activeTween:Cancel()
-        activeTween = nil
-    end
+    stopTween()
 end)
 
 --==================================================
@@ -538,6 +648,18 @@ player.Idled:Connect(function()
     end
 end)
 
+-- Auto Stats Loop
+task.spawn(function()
+    while true do
+        if Settings.AutoStats then
+            addStatPoint(Settings.StatTarget, Settings.StatAmount)
+            task.wait(0.35)
+        else
+            task.wait(0.5)
+        end
+    end
+end)
+
 -- Auto Buy Haki & Auto Buy Melee Loop
 task.spawn(function()
     while true do
@@ -551,23 +673,25 @@ task.spawn(function()
     end
 end)
 
--- Auto Attack Loop
+-- Smart Auto-Attack & Skill Loop (Chỉ đánh khi có mục tiêu trong tầm)
 task.spawn(function()
+    local skillIndex = 1
+    local skillKeys = { Enum.KeyCode.Z, Enum.KeyCode.X, Enum.KeyCode.C }
+
     while true do
         if Settings.AutoAttack or Settings.AutoFarm then
-            pcall(function()
-                local tool = autoEquipWeapon()
-                if tool then
-                    tool:Activate()
+            local targetMob = findTargetInAttackRange()
+            if targetMob then
+                smartHitMob(targetMob)
+
+                if Settings.AutoSkill then
+                    tapSkillKey(skillKeys[skillIndex])
+                    skillIndex = (skillIndex % #skillKeys) + 1
                 end
-                local cam = workspace.CurrentCamera
-                local cx = cam and (cam.ViewportSize.X / 2) or 400
-                local cy = cam and (cam.ViewportSize.Y / 2) or 300
-                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
-                task.wait(0.02)
-                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
-            end)
-            task.wait(0.12)
+                task.wait(0.11)
+            else
+                task.wait(0.2)
+            end
         else
             task.wait(0.25)
         end
@@ -594,6 +718,8 @@ task.spawn(function()
 
                 if not Settings.AutoFarm then return end
 
+                autoEquipWeapon()
+
                 local qData = getQuestForLevel(lv)
                 SmartFarm.CurrentQuest = qData
                 StatusLabel.Text = "Lv." .. lv .. " | Target: " .. qData.Mob
@@ -602,8 +728,9 @@ task.spawn(function()
                     StatusLabel.Text = "Lv." .. lv .. " | Đang tới nhận Quest: " .. qData.Mob
                     local distToNpc = (root.Position - qData.CFrameQuest.Position).Magnitude
                     if distToNpc > 12 then
-                        tweenTo(qData.CFrameQuest)
+                        smoothMoveTo(qData.CFrameQuest)
                     else
+                        stopTween()
                         local commF = getCommF()
                         if commF then
                             commF:InvokeServer("StartQuest", qData.QuestName, qData.QuestLv)
@@ -631,21 +758,22 @@ task.spawn(function()
                         local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
                         if mRoot then
                             local farmPos = mRoot.CFrame * CFrame.new(0, 7.5, 0)
-                            if (root.Position - farmPos.Position).Magnitude > 25 then
-                                tweenTo(farmPos)
+                            if (root.Position - farmPos.Position).Magnitude > 18 then
+                                smoothMoveTo(farmPos)
                             else
-                                if activeTween then activeTween:Cancel() activeTween = nil end
+                                stopTween()
                                 root.CFrame = farmPos
                             end
                         end
                     else
                         StatusLabel.Text = "Lv." .. lv .. " | Đợi quái spawn: " .. qData.Mob
-                        tweenTo(qData.CFrameMob * CFrame.new(0, 15, 0))
+                        smoothMoveTo(qData.CFrameMob * CFrame.new(0, 15, 0))
                     end
                 end
             end)
-            task.wait(0.2)
+            task.wait(0.25)
         else
+            stopTween()
             task.wait(0.3)
         end
     end
@@ -700,4 +828,4 @@ end)
 --==================================================
 
 selectTab(1)
-print("👑 LULAM HUB V1.5 (SEA 2 + AUTO BUY HAKI & MELEE) LOADED!")
+print("👑 LULAM HUB V1.7 (SMART ATTACK + SKILL) LOADED!")
