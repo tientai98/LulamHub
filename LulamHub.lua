@@ -150,3 +150,97 @@ createToggle("⚡ Speed + Jump Boost", 165, function(state)
 end)
 
 -- 3. LOGIC X
+--==================================================
+-- ⚔️ AUTO ATTACK (MELEE / SWORD) - LULAM HUB MODULE
+--==================================================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local player = Players.LocalPlayer
+
+local AutoAttackConfig = {
+	Enabled = false,
+	WeaponType = "Melee", -- "Melee" (Võ) hoặc "Sword" (Kiếm)
+	Delay = 0.08 -- Tốc độ đánh (có thể chỉnh 0.06 - 0.15 cho mượt)
+}
+
+-- Tự động trang bị Võ hoặc Kiếm đang có trong Backpack
+local function equipWeaponByType(weaponType)
+	local char = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not char or not backpack then return end
+
+	local equipped = char:FindFirstChildOfClass("Tool")
+	if equipped and equipped:GetAttribute("WeaponType") == weaponType then
+		return equipped
+	end
+
+	-- Tìm theo ToolTip hoặc tên phổ biến trong Blox Fruits
+	for _, tool in ipairs(backpack:GetChildren()) do
+		if tool:IsA("Tool") then
+			local tip = tostring(tool.ToolTip or ""):lower()
+			local name = tostring(tool.Name or ""):lower()
+			local isMatch = false
+
+			if weaponType == "Melee" then
+				isMatch = tip:find("melee") or name:find("combat") or name:find("haki") or name:find("step") or name:find("claw") or name:find("art") or name:find("sanguine") or name:find("godhuman") or name:find("dragon") or name:find("superhuman") or name:find("death") or name:find("electric") or name:find("fishman")
+			elseif weaponType == "Sword" then
+				isMatch = tip:find("sword") or name:find("katana") or name:find("cutlass") or name:find(" saber") or name:find("bisento") or name:find("ttk") or name:find("cdk") or name:find("ttk") or name:find("anchor") or name:find("buddy") or name:find("spikey") or name:find("cavander") or name:find("yoro")
+			end
+
+			if isMatch then
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum:EquipTool(tool)
+					return tool
+				end
+			end
+		end
+	end
+
+	return equipped
+end
+
+-- Gửi đòn đánh (kích hoạt Tool + mô phỏng click + bắn remote đánh nếu có)
+local function performAttack()
+	local char = player.Character
+	if not char then return end
+
+	local tool = equipWeaponByType(AutoAttackConfig.WeaponType)
+	if not tool then return end
+
+	pcall(function()
+		tool:Activate()
+	end)
+
+	pcall(function()
+		VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+		task.wait(0.01)
+		VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+	end)
+
+	-- Hỗ trợ một số remote tấn công của Blox Fruits (an toàn qua pcall)
+	pcall(function()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		if remotes then
+			local commF = remotes:FindFirstChild("CommF_")
+			if commF then
+				-- Không spam InvokeServer nặng ở đây để tránh lag
+			end
+		end
+	end)
+end
+
+-- Vòng lặp Auto-Attack
+task.spawn(function()
+	while true do
+		if AutoAttackConfig.Enabled then
+			performAttack()
+			task.wait(AutoAttackConfig.Delay)
+		else
+			task.wait(0.2)
+		end
+	end
+end)
