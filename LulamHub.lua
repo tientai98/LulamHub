@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1.2 | SEA 1 ONLY | AUTO BUY MELEE
+-- 👑 LULAM HUB V1.4 | SMART FARM ALL LEVELS 1-700 | SEA 1 ONLY
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local SelectedWeapon = nil
 
-local CONFIG_FILE = "LulamHub_V1_2_Config.json"
+local CONFIG_FILE = "LulamHub_V1_4_Config.json"
 
 --==================================================
 -- 1. SETTINGS
@@ -298,16 +298,31 @@ local function hasToolInInventoryOrCharacter(toolName)
     return false
 end
 
+-- Chọn quest theo toàn bộ dải cấp 1-700 (Sea 1).
+-- Không khóa cứng ở Lv.188; mỗi vòng farm đều đọc level hiện tại.
 local function getQuestForLevel(lv)
+    lv = tonumber(lv) or 1
+    lv = math.floor(lv)
+    if lv < 1 then lv = 1 end
+    if lv > 700 then lv = 700 end
+
     for _, q in ipairs(Sea1Quests) do
         if lv >= q.Min and lv <= q.Max then
             return q
         end
     end
-    if lv > 700 then
-        return Sea1Quests[#Sea1Quests]
+
+    -- Dự phòng nếu bảng quest bị chỉnh thiếu một khoảng cấp.
+    local nearest = Sea1Quests[1]
+    local bestGap = math.huge
+    for _, q in ipairs(Sea1Quests) do
+        local gap = lv < q.Min and (q.Min - lv) or (lv > q.Max and (lv - q.Max) or 0)
+        if gap < bestGap then
+            bestGap = gap
+            nearest = q
+        end
     end
-    return Sea1Quests[1]
+    return nearest
 end
 
 local function isQuestActive(mobName)
@@ -702,7 +717,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -90, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1.2  •  SEA 1 ONLY"
+Title.Text = "👑 LULAM HUB V1.4  •  SEA 1 ONLY"
 Title.TextColor3 = Color3.fromRGB(240, 246, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 15
@@ -1135,7 +1150,8 @@ task.spawn(function()
                 end
 
                 autoEquipWeapon()
-                local qData = getQuestForLevel(getRealLevel())
+                local currentLevel = getRealLevel()
+                local qData = getQuestForLevel(currentLevel)
                 SmartFarm.CurrentQuest = qData
 
                 if not isQuestActive(qData.Mob) then
@@ -1150,30 +1166,51 @@ task.spawn(function()
                         task.wait(0.6)
                     end
                 else
-                    local targetMob = nil
-                    local enemies = workspace:FindFirstChild("Enemies")
-                    if enemies then
-                        for _, mob in ipairs(enemies:GetChildren()) do
-                            if mob.Name == qData.Mob and isMobAlive(mob) then
-                                targetMob = mob
-                                break
+                    -- Chỉ farm trong khu vực spawn của quest; không đuổi nhầm quái ở xa.
+                    local spawnPos = qData.CFrameMob.Position
+                    -- Bán kính chỉ dùng để lọc quái đúng bãi, tránh đuổi nhầm map.
+                    local zoneRadius = 520
+                    local rootDistanceFromZone = (root.Position - spawnPos).Magnitude
+
+                    if rootDistanceFromZone > 650 then
+                        SmartFarm.CurrentAction = "Return To Mob Zone"
+                        SmartFarm.LastNote = "Đang quay về bãi " .. qData.Mob .. " | Lv." .. currentLevel .. " (quest " .. qData.Min .. "-" .. qData.Max .. ")"
+                        updateStatusDisplay()
+                        flyTo(CFrame.new(spawnPos + Vector3.new(0, 18, 0)), false)
+                    else
+                        local targetMob = nil
+                        local bestDistance = math.huge
+                        local enemies = workspace:FindFirstChild("Enemies")
+                        if enemies then
+                            for _, mob in ipairs(enemies:GetChildren()) do
+                                if mob.Name == qData.Mob and isMobAlive(mob) then
+                                    local mRoot = mob:FindFirstChild("HumanoidRootPart")
+                                    if mRoot then
+                                        local zoneDistance = (mRoot.Position - spawnPos).Magnitude
+                                        local playerDistance = (mRoot.Position - root.Position).Magnitude
+                                        if zoneDistance <= zoneRadius and playerDistance < bestDistance then
+                                            bestDistance = playerDistance
+                                            targetMob = mob
+                                        end
+                                    end
+                                end
                             end
                         end
-                    end
 
-                    if targetMob then
-                        SmartFarm.CurrentAction = "Fighting"
-                        SmartFarm.LastNote = "Đang farm: " .. qData.Mob
-                        updateStatusDisplay()
-                        local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
-                        if mRoot then
-                            flyTo(CFrame.new(mRoot.Position + Vector3.new(0, Settings.HoverHeight, 0)), false)
+                        if targetMob then
+                            SmartFarm.CurrentAction = "Fighting"
+                            SmartFarm.LastNote = "Đang chọn quái gần nhất: " .. qData.Mob
+                            updateStatusDisplay()
+                            local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
+                            if mRoot then
+                                flyTo(CFrame.new(mRoot.Position + Vector3.new(0, Settings.HoverHeight, 0)), false)
+                            end
+                        else
+                            SmartFarm.CurrentAction = "Wait Mob"
+                            SmartFarm.LastNote = "Không thấy " .. qData.Mob .. " gần bãi; quay về điểm spawn"
+                            updateStatusDisplay()
+                            flyTo(CFrame.new(spawnPos + Vector3.new(0, 14, 0)), false)
                         end
-                    else
-                        SmartFarm.CurrentAction = "Wait Mob"
-                        SmartFarm.LastNote = "Đang chờ quái xuất hiện: " .. qData.Mob
-                        updateStatusDisplay()
-                        flyTo(CFrame.new(qData.CFrameMob.Position + Vector3.new(0, 14, 0)), false)
                     end
                 end
             end)
@@ -1246,4 +1283,4 @@ selectTab(1)
 refreshAutoStatsLabel()
 trySelectMarineOnJoin()
 updateStatusDisplay()
-print("👑 LULAM HUB V1.2 SEA 1 ONLY LOADED!")
+print("👑 LULAM HUB V1.4 SEA 1 ONLY LOADED!")
