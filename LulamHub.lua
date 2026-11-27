@@ -1,5 +1,5 @@
 --==================================================
--- 👑 LULAM HUB V1 | DARK STEP TEACHER & RESUME FARM
+-- 👑 LULAM HUB V1.1 | UPDATED EXPERIENCED CAPTAIN COORD
 -- FARM | COMBAT | HAKI | SHOP | SETTINGS
 --==================================================
 
@@ -44,10 +44,10 @@ local Settings = {
 
     AutoSaveConfig = true,
 
-    AttackRange = 28,
+    AttackRange = 32,
     HoverHeight = 8,
     AntiAFK = true,
-    TweenSpeed = 135,
+    TweenSpeed = 150,
     Sea2ReqLevel = 700
 }
 
@@ -88,7 +88,7 @@ local Sea2UnlockCoords = {
     MilitaryDetective  = CFrame.new(4854, 5, 738),
     FrozenWoodWall     = CFrame.new(1347, 37, -1325),
     MiddleTown         = CFrame.new(-690, 15, 1582),
-    ExperiencedCaptain = CFrame.new(-912, 150, 1465),
+    ExperiencedCaptain = CFrame.new(-989, 27, 4029),
     DarkStepTeacher    = CFrame.new(60, 17, 1578)
 }
 
@@ -122,7 +122,7 @@ local MeleeShopList = {
 local SmartFarm = {
     CurrentQuest = nil,
     CurrentAction = "Idle",
-    LastNote = "Lưu ý: Dùng script luôn có rủi ro bị khóa tài khoản",
+    LastNote = "Sẵn sàng bay & cày cấp",
     Sea2Stage = 1,
     LockedTargetMob = nil,
     BuyingDarkStepOnce = false,
@@ -141,17 +141,13 @@ end
 
 local function saveConfig()
     if not Settings.AutoSaveConfig then return end
-    if not canUseFileIO() then
-        SmartFarm.LastNote = "Executor không hỗ trợ lưu file (chỉ lưu trong phiên)"
-        return
-    end
+    if not canUseFileIO() then return end
     pcall(function()
         local payload = {
             Settings = Settings,
             SelectedWeapon = SelectedWeapon
         }
         writefile(CONFIG_FILE, HttpService:JSONEncode(payload))
-        SmartFarm.LastNote = "Đã lưu Config tự động"
     end)
 end
 
@@ -172,7 +168,6 @@ local function loadConfig()
                 if type(decoded.SelectedWeapon) == "string" then
                     SelectedWeapon = decoded.SelectedWeapon
                 end
-                SmartFarm.LastNote = "Đã tải Config đã lưu"
             end
         end
     end)
@@ -256,8 +251,6 @@ local function trySelectMarineOnJoin()
             end
         end
     end)
-
-    SmartFarm.LastNote = "Đã thử chọn Hải quân (Marines) khi vào game"
 end
 
 local function setCharacterNoClip(char, enabled)
@@ -283,11 +276,11 @@ local function ensureHoverForce(root)
     if not bv then
         bv = Instance.new("BodyVelocity")
         bv.Name = "LulamHoverForce"
-        bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
         bv.Velocity = Vector3.zero
         bv.Parent = root
     else
-        bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
         bv.Velocity = Vector3.zero
     end
 end
@@ -419,39 +412,50 @@ end
 
 local function flyTo(targetCFrame, allowSnapClose)
     local char, hum, root = getAliveCharacter()
-    if not char or not hum or not root then return end
+    if not char or not hum or not root then return false end
 
-    ensureHoverForce(root)
+    if hum.Sit then
+        hum.Sit = false
+    end
+
+    pcall(function()
+        root.Anchored = false
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+    end)
 
     local dist = (root.Position - targetCFrame.Position).Magnitude
-    if dist <= 10 then
+    if dist <= 12 then
         if activeTween then
             activeTween:Cancel()
             activeTween = nil
         end
         currentGoalPos = nil
+        ensureHoverForce(root)
         setCharacterNoClip(char, false)
         if allowSnapClose then
-            root.CFrame = targetCFrame
+            pcall(function() root.CFrame = targetCFrame end)
         end
-        return
+        return true
     end
 
+    removeHoverForce(root)
     setCharacterNoClip(char, true)
 
-    local goalChanged = (not currentGoalPos) or ((currentGoalPos - targetCFrame.Position).Magnitude > 18)
+    local goalChanged = (not currentGoalPos) or ((currentGoalPos - targetCFrame.Position).Magnitude > 22)
     if (not activeTween) or (activeTween.PlaybackState ~= Enum.PlaybackState.Playing) or goalChanged then
         if activeTween then
             activeTween:Cancel()
             activeTween = nil
         end
         currentGoalPos = targetCFrame.Position
-        local speed = math.max(Settings.TweenSpeed or 135, 40)
-        local duration = math.clamp(dist / speed, 0.25, 45)
+        local speed = math.max(Settings.TweenSpeed or 150, 50)
+        local duration = math.clamp(dist / speed, 0.2, 35)
         local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
         activeTween = TweenService:Create(root, info, { CFrame = targetCFrame })
         activeTween:Play()
     end
+    return false
 end
 
 local function autoEquipWeapon()
@@ -608,7 +612,7 @@ local function talkCaptainAndClickTravelSea2()
     if root then
         stopTween()
         ensureHoverForce(root)
-        root.CFrame = Sea2UnlockCoords.ExperiencedCaptain
+        pcall(function() root.CFrame = Sea2UnlockCoords.ExperiencedCaptain end)
     end
     local commF = getCommF()
     if commF then
@@ -641,23 +645,21 @@ local function executeDarkStepTeacherOnce()
         syncAllToggles()
     end
 
+    stopTween()
     SmartFarm.CurrentAction = "Dark Step Teacher"
-    SmartFarm.LastNote = "Tạm dừng cày level -> Bay tới Dark Step Teacher mua Dark Step (1 lần)"
+    SmartFarm.LastNote = "Tạm dừng cày level -> Đang bay tới Dark Step Teacher"
     updateStatusDisplay()
 
     task.spawn(function()
-        local deadline = tick() + 25
+        local deadline = tick() + 30
         while tick() < deadline do
             local _, _, root = getAliveCharacter()
             if not root then break end
-            local dist = (root.Position - Sea2UnlockCoords.DarkStepTeacher.Position).Magnitude
-            if dist <= 11 then
-                stopTween()
-                ensureHoverForce(root)
+            local arrived = flyTo(Sea2UnlockCoords.DarkStepTeacher, true)
+            if arrived then
                 break
             end
-            flyTo(Sea2UnlockCoords.DarkStepTeacher, true)
-            task.wait(0.15)
+            task.wait(0.12)
         end
 
         local commF = getCommF()
@@ -673,11 +675,11 @@ local function executeDarkStepTeacherOnce()
             SelectedWeapon = "Dark Step"
             autoEquipWeapon()
             saveConfig()
-            SmartFarm.LastNote = "Đã mua Dark Step xong -> Nối lại cày level đang làm dở"
+            SmartFarm.LastNote = "Đã mua Dark Step xong -> Nối lại cày level"
         elseif ok then
             SmartFarm.LastNote = "Đã gửi mua Dark Step (xong/không đủ tiền) -> Nối lại cày level"
         else
-            SmartFarm.LastNote = "Chưa mua được Dark Step (lỗi/không đủ tiền) -> Nối lại cày level"
+            SmartFarm.LastNote = "Chưa mua được Dark Step -> Nối lại cày level"
         end
 
         SmartFarm.BuyingDarkStepOnce = false
@@ -701,7 +703,7 @@ local function tryBuyHakiItem(haki)
         end
     end)
     SmartFarm.LastNote = ok
-        and ("Đã gửi lệnh mua Haki: " .. haki.Name .. " (tùy tiền/điều kiện)")
+        and ("Đã gửi lệnh mua Haki: " .. haki.Name)
         or ("Lỗi gọi mua Haki: " .. haki.Name)
     updateStatusDisplay()
 end
@@ -729,7 +731,7 @@ local function tryBuyMeleeItem(melee)
     end)
     local owned = hasToolInInventoryOrCharacter(melee.ToolName)
     SmartFarm.LastNote = ok
-        and ("Đã gửi mua Võ " .. melee.Name .. (owned and " [Có trong túi/tay]" or " [Chưa thấy trong túi/tay]"))
+        and ("Đã gửi mua Võ " .. melee.Name .. (owned and " [Có trong túi/tay]" or ""))
         or ("Lỗi gọi mua Võ: " .. melee.Name)
     updateStatusDisplay()
 end
@@ -759,7 +761,7 @@ local function tryAddStatPoint(statName, amount)
 end
 
 --==================================================
--- 4. REMOVE OLD GUI & TẠO UI LULAM HUB V1
+-- 4. REMOVE OLD GUI & TẠO UI LULAM HUB V1.1
 --==================================================
 
 local old = playerGui:FindFirstChild("LulamHub")
@@ -800,7 +802,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -90, 1, 0)
 Title.Position = UDim2.new(0, 12, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "👑 LULAM HUB V1  •  SEA 1"
+Title.Text = "👑 LULAM HUB V1.1  •  SEA 1"
 Title.TextColor3 = Color3.fromRGB(240, 246, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 15
@@ -822,7 +824,7 @@ local Open = Instance.new("TextButton")
 Open.Size = UDim2.new(0, 114, 0, 38)
 Open.Position = UDim2.new(0, 18, 0.5, -19)
 Open.BackgroundColor3 = Color3.fromRGB(22, 128, 212)
-Open.Text = "👑 LULAM V1"
+Open.Text = "👑 LULAM V1.1"
 Open.TextColor3 = Color3.new(1, 1, 1)
 Open.Font = Enum.Font.GothamBold
 Open.TextSize = 13
@@ -975,6 +977,7 @@ local function createToggle(page, name, key)
         elseif key == "AutoSea2" and Settings.AutoSea2 then
             SmartFarm.Sea2Stage = 1
         elseif key == "AutoFarm" and Settings.AutoFarm then
+            stopTween()
             autoEquipWeapon()
         end
         update()
@@ -991,7 +994,6 @@ end
 -- 6. NỘI DUNG CÁC TAB
 --==================================================
 
--- TAB 1: FARM & SEA 2
 StatusLabel = Instance.new("TextLabel")
 StatusLabel.Size = UDim2.new(1, -6, 0, 54)
 StatusLabel.BackgroundColor3 = Color3.fromRGB(27, 33, 46)
@@ -1031,11 +1033,18 @@ end)
 
 for _, spot in ipairs(Sea1Spots) do
     createButton(1, spot.Name, function()
-        flyTo(spot.CFrame, true)
+        stopTween()
+        task.spawn(function()
+            for _ = 1, 180 do
+                if flyTo(spot.CFrame, true) then
+                    break
+                end
+                task.wait(0.12)
+            end
+        end)
     end)
 end
 
--- TAB 2: COMBAT & VÕ
 createSectionHeader(2, "KỸ NĂNG & MUA VÕ")
 createToggle(2, "Auto Skill (Z / X / C)", "AutoSkill")
 createButton(2, "Bay Dark Step Teacher & Mua (1 Lần/Click)", function()
@@ -1075,7 +1084,6 @@ for _, style in ipairs(FightingStyles) do
     end)
 end
 
--- TAB 3: HAKI
 createSectionHeader(3, "MUA & BẬT HAKI")
 createToggle(3, "Auto Thử Mua Haki", "AutoBuyHaki")
 createButton(3, "Thử Mua Tất Cả Haki", function()
@@ -1091,7 +1099,6 @@ end
 createToggle(3, "Auto Buso Haki", "AutoBuso")
 createToggle(3, "Auto Ken Haki", "AutoKen")
 
--- TAB 4: SHOP / KIẾM
 createSectionHeader(4, "CHỌN KIẾM ĐỂ CẦM")
 local Swords = {
     "Katana", "Cutlass", "Dual Katana", "Triple Katana",
@@ -1110,7 +1117,6 @@ for _, sword in ipairs(Swords) do
     end)
 end
 
--- TAB 5: SETTINGS, AUTO STATS & CONFIG
 createSectionHeader(5, "AUTO STATS")
 AutoStatsToggleBtn = createToggle(5, "Auto Stats (" .. Settings.StatTarget .. ")", "AutoStats")
 
@@ -1259,12 +1265,7 @@ task.spawn(function()
                         SmartFarm.LastNote = "Bay tới Đảo Tù nhận chìa khóa & cầm chìa"
                         updateStatusDisplay()
 
-                        local distPrison = (root.Position - Sea2UnlockCoords.MilitaryDetective.Position).Magnitude
-                        if distPrison > 12 then
-                            flyTo(Sea2UnlockCoords.MilitaryDetective, true)
-                        else
-                            stopTween()
-                            ensureHoverForce(root)
+                        if flyTo(Sea2UnlockCoords.MilitaryDetective, true) then
                             talkMilitaryDetectiveStep1()
                             task.wait(0.8)
                             SmartFarm.Sea2Stage = 2
@@ -1282,24 +1283,14 @@ task.spawn(function()
                             local bRoot = boss:FindFirstChild("HumanoidRootPart")
                             if bRoot then
                                 local hoverPos = CFrame.new(bRoot.Position + Vector3.new(0, Settings.HoverHeight, 0))
-                                if (root.Position - hoverPos.Position).Magnitude > 16 then
-                                    flyTo(hoverPos, false)
-                                else
-                                    ensureHoverForce(root)
-                                    setCharacterNoClip(char, false)
-                                end
+                                flyTo(hoverPos, false)
                             end
                         else
                             SmartFarm.CurrentAction = "Sea2: Tường Gỗ Tuyết"
                             SmartFarm.LastNote = "Bay tới bức tường gỗ Đảo Tuyết & cầm chìa khóa mở"
                             updateStatusDisplay()
 
-                            local distWall = (root.Position - Sea2UnlockCoords.FrozenWoodWall.Position).Magnitude
-                            if distWall > 12 then
-                                flyTo(Sea2UnlockCoords.FrozenWoodWall, true)
-                            else
-                                stopTween()
-                                ensureHoverForce(root)
+                            if flyTo(Sea2UnlockCoords.FrozenWoodWall, true) then
                                 local keyTool = findAndEquipKeyTool()
                                 if keyTool then
                                     pcall(function() keyTool:Activate() end)
@@ -1343,12 +1334,7 @@ task.spawn(function()
                 if not isQuestActive(qData.Mob) then
                     SmartFarm.CurrentAction = "Go Quest"
                     updateStatusDisplay()
-                    local distToNpc = (root.Position - qData.CFrameQuest.Position).Magnitude
-                    if distToNpc > 12 then
-                        flyTo(qData.CFrameQuest, true)
-                    else
-                        stopTween()
-                        ensureHoverForce(root)
+                    if flyTo(qData.CFrameQuest, true) then
                         local commF = getCommF()
                         if commF then
                             commF:InvokeServer("StartQuest", qData.QuestName, qData.QuestLv)
@@ -1373,13 +1359,7 @@ task.spawn(function()
                         local mRoot = targetMob:FindFirstChild("HumanoidRootPart")
                         if mRoot then
                             local hoverPos = CFrame.new(mRoot.Position + Vector3.new(0, Settings.HoverHeight, 0))
-                            local distToHover = (root.Position - hoverPos.Position).Magnitude
-                            if distToHover > 16 then
-                                flyTo(hoverPos, false)
-                            else
-                                ensureHoverForce(root)
-                                setCharacterNoClip(char, false)
-                            end
+                            flyTo(hoverPos, false)
                         end
                     else
                         SmartFarm.CurrentAction = "Wait Mob"
@@ -1388,12 +1368,12 @@ task.spawn(function()
                     end
                 end
             end)
-            task.wait(0.22)
+            task.wait(0.12)
         elseif not SmartFarm.BuyingDarkStepOnce then
             stopTween()
-            task.wait(0.3)
+            task.wait(0.25)
         else
-            task.wait(0.2)
+            task.wait(0.15)
         end
     end
 end)
@@ -1457,4 +1437,4 @@ selectTab(1)
 refreshAutoStatsLabel()
 trySelectMarineOnJoin()
 updateStatusDisplay()
-print("👑 LULAM HUB V1 LOADED!")
+print("👑 LULAM HUB V1.1 LOADED!")
